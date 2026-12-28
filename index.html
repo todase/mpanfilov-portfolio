@@ -52,7 +52,86 @@
   }
  }
  return {base,hash,path,push,replace,assets}
-})(["","work/are-you-still-here/","work/ghost-memory/","work/signal-study/","work/hollow-breath/","playground/","playground/index/","playground/instrument/silk/","playground/instrument/tide/","playground/instrument/bloom/","playground/index/aperture-bloom/","playground/index/anatomy-of-a-cloud/","playground/index/ghost-memory/","playground/index/invisible-touch/","playground/index/velvet-current/","playground/index/orbital-lock/","playground/index/tension-choir/","playground/index/particle-memory/","work/ghost-memory/film/","work/ghost-memory/process/"],0)</script>
+})(["","work/are-you-still-here/","work/ghost-memory/","work/signal-study/","work/hollow-breath/","playground/","playground/index/","playground/instrument/silk/","playground/instrument/tide/","playground/instrument/bloom/","playground/index/aperture-bloom/","playground/index/anatomy-of-a-cloud/","playground/index/ghost-memory/","playground/index/invisible-touch/","playground/index/velvet-current/","playground/index/orbital-lock/","playground/index/tension-choir/","playground/index/particle-memory/","work/ghost-memory/film/","work/ghost-memory/process/"],0)</script><script>
+// Only the published domain loads analytics. No cross-site ID or replay.
+;(()=>{
+ if(location.origin!=='https://mpanfilov.com'||window.self!==window.top||
+    navigator.globalPrivacyControl===true||navigator.doNotTrack==='1')return
+ const kinds={
+  game_started:['embedded','standalone'],
+  line_drawn:['embedded','standalone','case'],
+  ticket_download:['png','mp4'],
+  contact_reached:['footer','panel','game'],
+  project_inquiry:['ghost-memory','are-you-still-here','signal-study','hollow-breath']
+ }
+ const sent=new Map(),pending=[]
+ function emit(name,source){
+  if(!Object.hasOwn(kinds,name)||!kinds[name].includes(source))return
+  const key=name+':'+source,t=performance.now()
+  if(t-(sent.get(key)??-Infinity)<850)return
+  sent.set(key,t)
+  if(!window.umami?.track){
+   if(pending.length<12)pending.push([name,source])
+   return
+  }
+  try{window.umami.track(name,{source})?.catch?.(()=>{})}catch{}
+ }
+ window.mpAction=emit
+ window.mpFilter=(type,payload)=>{
+  if(type!=='event')return
+  if(payload.name&&(!Object.hasOwn(kinds,payload.name)||!kinds[payload.name].includes(payload.data?.source)))return
+  const out={website:payload.website,hostname:location.hostname,url:location.pathname,
+   screen:payload.screen,language:payload.language}
+  if(payload.name){out.name=payload.name;out.data={source:payload.data.source}}
+  return out
+ }
+ const s=document.createElement('script')
+ s.async=true;s.src='https://cloud.umami.is/script.js'
+ s.referrerPolicy='no-referrer'
+ Object.assign(s.dataset,{websiteId:'efd1f499-7fb2-4405-a604-15c784f50120',domains:'mpanfilov.com',
+  excludeSearch:'true',excludeHash:'true',doNotTrack:'true',beforeSend:'mpFilter',performance:'false',errors:'false'})
+ s.onload=()=>{
+  if(!window.umami?.track)return
+  for(const [name,source] of pending.splice(0)){
+   sent.delete(name+':'+source)
+   emit(name,source)
+  }
+ }
+ document.head.append(s)
+ window.addEventListener('message',e=>{
+  if(e.origin!==location.origin||e.data?.kind!=='mp-game-action')return
+  const f=document.querySelector('#gamePlayer[open] iframe')
+  if(f&&e.source===f.contentWindow)emit(e.data.name,'embedded')
+ })
+ document.addEventListener('click',e=>{
+  const a=e.target.closest?.('a.discuss')
+  if(a&&e.isTrusted)emit('project_inquiry',a.dataset.project)
+ },true)
+ document.addEventListener('DOMContentLoaded',()=>{
+  const foot=document.querySelector('#invite .direct'),mail=document.getElementById('mail')
+  if(!foot||!mail)return
+  let timer=0,inView=false,visible=''
+  const update=()=>{
+   const next=document.hidden?'':mail.closest('dialog[open]')&&!mail.hidden?
+    (mail.closest('#projectContact')?'game':'panel'):
+    inView&&!document.querySelector('dialog[open]')&&!document.documentElement.classList.contains('pg-on')?'footer':''
+   if(next===visible)return
+   visible=next;clearTimeout(timer)
+   if(next)timer=setTimeout(()=>emit('contact_reached',next),next==='footer'?650:180)
+  }
+  new IntersectionObserver(entries=>{
+   inView=entries.at(-1).intersectionRatio>=.6;update()
+  },{threshold:[0,.6]}).observe(foot)
+  const observer=new MutationObserver(update)
+  observer.observe(document.body,{subtree:true,attributes:true,attributeFilter:['open']})
+  observer.observe(mail,{attributes:true,attributeFilter:['hidden']})
+  observer.observe(document.documentElement,{attributes:true,attributeFilter:['class']})
+  document.addEventListener('visibilitychange',update)
+  update()
+ },{once:true})
+})()
+
+</script>
 <style>*{box-sizing:border-box}html{--bg:#f4f0e7;--ink:#161512;--a:#293aff;--pen:#4a54ff;--edge:4.1vw;--rule:color-mix(in srgb,var(--ink) 26%,transparent);--title:"Times New Roman",serif;scroll-behavior:smooth;scrollbar-width:thin;background:var(--bg);color:var(--ink)}
 html.phase{--bg:#101212;--ink:#f3f4ef;--a:#85CED1;--title:Impact,Haettenschweiler,'Arial Narrow',sans-serif}
 body,button,a,h1,h2,h3,p,dialog{margin:0;padding:0;border:0;font:inherit;color:inherit;letter-spacing:inherit}body{font:500 clamp(15px,1.2vw,24px)/1.25 Arial,sans-serif;letter-spacing:-.035em}button,a{background:none;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:.45em;transition:color .2s}button:focus-visible,a:focus-visible{outline:3px solid var(--a);outline-offset:5px}
@@ -1287,6 +1366,16 @@ svg.ticket[role="button"]:focus-visible{outline:3px solid #91e6db;outline-offset
  #behaviour #anotherLine{justify-self:start}
 }
 
+</style><style>.live-cover .planet[data-hello]{
+ transform:translate(var(--lean),var(--lift)) rotate(var(--tilt)) scale(calc(1 + var(--squish)),calc(1 - var(--squish)));
+}
+.planet[data-hello] .pupil{transition:none}
+.planet:is([data-hello=surprise],[data-hello=smile],[data-hello=goodbye]) :is(.rosy,.smile){opacity:1}
+.planet:is([data-hello=tap],[data-hello=smile]) .lid{transform:scaleY(.04);opacity:0}
+.planet:is([data-hello=tap],[data-hello=smile]) .laugh{opacity:1}
+.planet[data-hello=dare] .lid{transform:scaleY(.86)}
+.planet[data-hello=surprise] .lid{transform:scale(1.085)}
+.planet[data-hello=surprise] .pupil circle:first-child{r:43px}
 </style><style>/* The portrait stays responsive across the whole cover, including its title. */
 #feature .stage .interactive-portrait{--portrait-size:1.56;--portrait-top:-2%}
 html:not(.paused) #feature .stage.is-live .art.interactive-portrait:not(.outgoing){transform:none}
@@ -1854,6 +1943,25 @@ body:has(dialog[open]) :is(#feature,#selected) .planet .body{animation-play-stat
  #feature .kind b{display:none}
  #feature .kind #brushHint{margin-left:0}
 }
+</style><style>dialog.case-view a.discuss{
+ display:inline-flex;align-items:center;gap:.52em;min-height:44px;width:fit-content;
+ font:inherit;font-size:clamp(15px,1.25vw,24px);letter-spacing:-.035em;text-decoration:none;
+ color:var(--accent);margin:0;border:0;white-space:nowrap;line-height:1.2;
+}
+dialog.case-view a.discuss span{font-size:1.25em;transition:transform .26s}
+dialog.case-view a.discuss:hover{color:#fff}
+dialog.case-view a.discuss:hover span{transform:translate(2px,-2px)}
+dialog.case-view a.discuss:focus-visible{outline:1px solid;outline-offset:3px}
+dialog.case-view .project-notes .discuss{margin-right:1.25em}
+dialog.case-view .gm-finish .discuss{color:var(--a)}
+.case-view .story-end .discuss{margin-right:auto;margin-left:2vw}
+@media(max-width:820px){
+ .case-view :is(.story-end,.gm-finish){flex-wrap:wrap;row-gap:4px}
+ .case-view :is(.story-end,.gm-finish) .discuss{order:-1;flex:0 0 100%;margin:0}
+ .case-view .gm-finish>span{margin:0}
+ .case-view .project-notes a.discuss{font-size:14px;margin-right:1em}
+}
+@media(prefers-reduced-motion:reduce){dialog.case-view a.discuss span{transition:none}}
 </style></head><body id="top">
 <aside hidden><button id="hide"></button></aside>
 <main><section id="feature" aria-label="Featured projects" aria-roledescription="carousel">
@@ -1912,7 +2020,7 @@ body:has(dialog[open]) :is(#feature,#selected) .planet .body{animation-play-stat
  <i hidden aria-hidden="true"></i><i hidden aria-hidden="true"></i>
 </section>
 <a href="#top" class="brand" aria-label="Back to top"><span class="onlyT"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 607.55 162" width="607.55" height="162"><g transform="translate(139 18)" ><g transform="translate(0 0)" class="letter"><path d="M0 0H42C92 0 93 54 37 54H28V95L43 98V100H0V98L11 95V5L0 2Z M28 3V51H36C66 51 66 3 36 3Z" fill="currentColor" fill-rule="evenodd" /></g><g transform="translate(75.65 0)" class="letter"><path d="M6 47C6 27 54 19 54 47V87Q54 98 64 89L65 91C58 105 41 106 39 92C-1 124 -14 75 39 61V45C39 29 16 28 19 42C25 58 6 58 6 47Z M39 64C8 76 18 104 39 88Z" fill="currentColor" fill-rule="evenodd" /></g><g transform="translate(140.3 0)" class="letter"><path d="M0 39L23 30V43Q36 30 46 30Q65 30 65 51V96L75 99V100H42V99L50 96V51C50 34 36 34 23 47V96L32 99V100H0V99L8 96V41H0Z" fill="currentColor" fill-rule="evenodd" /></g><g transform="translate(215.95000000000002 0)" class="letter"><path d="M0 32H10C10 -11 63 -16 63 4C63 14 48 14 48 2C46 -9 25 -5 25 19V32H43V36H25V96L38 99V100H1V99L10 96V36H0Z" fill="currentColor" fill-rule="evenodd" /></g><g transform="translate(256.6 0)" class="letter"><path d="M0 39L24 30V96L33 99V100H0V99L9 96V41H0Z" fill="currentColor" fill-rule="evenodd" /></g><g transform="translate(290.25 0)" class="letter"><path d="M0 2L23 -6V96L32 99V100H0V99L8 96V4H0Z" fill="currentColor" fill-rule="evenodd" /></g><g transform="translate(322.9 0)" class="letter"><path d="M35 30C80 30 80 102 35 102C-9 102 -9 30 35 30Z M32 33C8 34 18 101 38 99C62 97 54 31 32 33Z" fill="currentColor" fill-rule="evenodd" /></g><g transform="translate(394.54999999999995 0)" class="letter"><path d="M0 32H35V34L24 36L42 82L56 44Q60 35 47 34V32H68V34Q63 35 59 45L36 102H33L7 38L0 34Z" fill="currentColor" fill-rule="evenodd" /></g></g><g transform="translate(9 9)" ><path d="M4 76 C30 50 54 1 42 3 C28 5 9 69 8 94 C18 66 46 46 41 68 C35 94 8 105 13 87 C16 77 38 91 51 71 L63 49 C56 66 46 95 60 86 Q76 76 90 46 C83 69 68 126 46 135 C26 143 30 115 83 93 Q110 80 127 78" fill="none" fill-rule="evenodd" stroke="var(--pen)" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round" class="pen" pathLength="1"/></g></svg></span><span class="onlyP"><svg xmlns="http://www.w3.org/2000/svg" class="mark ph085CED10" viewBox="0 0 898 116" width="898" height="116" role="img" aria-label="mpanfilov"><style>@media(prefers-reduced-motion:no-preference){.ph085CED10 .chip{transform-box:fill-box;transform-origin:center;animation:ph085CED10 720ms cubic-bezier(.3,.55,.25,1) var(--lag) both}.ph085CED10 .mid{animation:ph085CED10mid 485ms ease var(--t) both}@keyframes ph085CED10{0%{transform:translateY(-46px) scale(.12);opacity:0}50%{transform:translateY(7px) scale(1.04);opacity:1}75%{transform:translateY(-3px)}100%{transform:translateY(0)}}@keyframes ph085CED10mid{0%,100%{opacity:1}40%{opacity:.61}}}</style><g transform="translate(4 8) skewX(0)" ><path d="M0 100V0H29L59 63L89 0H118V100H94V41L66 98H52L24 41V100Z" fill="#f1f1ef" fill-rule="evenodd" /><g transform="translate(41.5 0)" ><path d="M0 0H35L17.5 36Z" fill="#85CED1" fill-rule="evenodd" class="chip" style="--lag:0ms"/></g><g transform="translate(127 0)" ><g transform="translate(0,0)" ><g class="mid" style="--t:180ms"><path d="M0 0H67Q98 0 98 33T67 67H25V100H0Z M25 21V46H59Q72 46 72 33.5T59 21Z" fill="#f1f1ef" fill-rule="evenodd" /></g></g><g transform="translate(94,0)" ><g class="mid" style="--t:233ms"><path d="M0 100L41 0H74L115 100H87L80 82H35L28 100Z M42 62H73L57.5 22Z" fill="#f1f1ef" fill-rule="evenodd" /></g></g><g transform="translate(216,0)" ><g class="mid" style="--t:286ms"><path d="M0 0H28L78 62V0H102V100H76L24 36V100H0Z" fill="#f1f1ef" fill-rule="evenodd" /></g></g><g transform="translate(325,0)" ><g class="mid" style="--t:339ms"><path d="M0 0H86V22H25V42H78V64H25V100H0Z" fill="#f1f1ef" fill-rule="evenodd" /></g></g><g transform="translate(418,0)" ><g class="mid" style="--t:392ms"><path d="M0 0H25V100H0Z" fill="#f1f1ef" fill-rule="evenodd" /></g></g><g transform="translate(450,0)" ><g class="mid" style="--t:445ms"><path d="M0 0H25V78H84V100H0Z" fill="#f1f1ef" fill-rule="evenodd" /></g></g><g transform="translate(538,0)" ><g class="mid" style="--t:498ms"><path d="M54 -2H58C92 -2 112 18 112 50S92 102 58 102H54C20 102 0 82 0 50S20 -2 54 -2Z M56 20C37 20 26 30 26 50S37 80 56 80S86 70 86 50S75 20 56 20Z" fill="#f1f1ef" fill-rule="evenodd" /></g></g></g><g transform="translate(780 0)" ><path d="M0 0H26L54.5 71L83 0H109L67 100H42Z" fill="#f1f1ef" fill-rule="evenodd" /><g transform="translate(37 0)" ><path d="M0 0H35L17.5 36Z" fill="#85CED1" fill-rule="evenodd" class="chip" style="--lag:445ms"/></g></g></g></svg></span></a><div class="mono"><span>© Mikhail Panfilov</span><button id="switch"><span class="onlyT">View Phase</span><span class="onlyP">View Trace</span></button><a href="#top">Back to top <svg viewBox="0 0 24 24" class="" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 22V2M3 11L12 2L21 11"/></svg></a></div></footer>
-<dialog aria-label="Project details"><button id="close" aria-label="Close"><svg viewBox="0 0 24 24" class="" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 4L20 20M4 20L20 4"/></svg></button><div id="detail"><div class="visual"></div><div class="copy"><div class="mono" id="cat"></div><h2></h2><p></p><a href="https://are-you-still-here-loop.sk01d.chatgpt.site" target="_blank" rel="noopener">Play the game <svg viewBox="0 0 24 24" class="arrow" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 20L20 4M5 4H20V19"/></svg></a><button id="more">Next project <svg viewBox="0 0 24 24" class="" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 12H21M13 4L21 12L13 20"/></svg></button></div></div>
+<dialog aria-label="Project details"><button id="close" aria-label="Close"><svg viewBox="0 0 24 24" class="" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 4L20 20M4 20L20 4"/></svg></button><div id="detail"><div class="visual"></div><div class="copy"><div class="mono" id="cat"></div><h2></h2><p></p><a href="https://mpanfilov.com/play/" target="_blank" rel="noopener">Play the game <svg viewBox="0 0 24 24" class="arrow" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 20L20 4M5 4H20V19"/></svg></a><button id="more">Next project <svg viewBox="0 0 24 24" class="" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M3 12H21M13 4L21 12L13 20"/></svg></button></div></div>
 <div id="mail"><div class="mono">Mikhail Panfilov</div><h2>Get in touch</h2><p class="invite">Have an idea for an installation, an interactive site or a game? Let’s talk.</p><div class="pr-links">
   <a href="mailto:hello@mpanfilov.com">hello@mpanfilov.com <span aria-hidden="true">↗</span></a>
   <a href="https://www.instagram.com/sk0.ld/" target="_blank" rel="noopener">Instagram @sk0.ld <span aria-hidden="true">↗</span></a>
@@ -2302,7 +2410,7 @@ function pointCovers(){
  if(dialog.open||document.hidden||quiet()||!eyeAim)return
  for(const orb of all('.stage .eye:not(.outgoing) .planet,.thumb .eye .planet')){
   const bounds=orb.getBoundingClientRect()
-  if(bounds.bottom>0&&bounds.top<innerHeight&&bounds.width>0)gaze(orb,orb.querySelector('.pupil'),eyeAim)
+  if(!orb.dataset.hello&&bounds.bottom>0&&bounds.top<innerHeight&&bounds.width>0)gaze(orb,orb.querySelector('.pupil'),eyeAim)
  }
 }
 function queueGaze(){
@@ -2315,6 +2423,7 @@ function rememberPointer(e){
  queueGaze()
 }
 function bindCoverEyes(){
+ window.addEventListener('portfolio:look-back',queueGaze)
  document.addEventListener('pointermove',rememberPointer,{passive:true})
  document.addEventListener('pointerdown',e=>{
   rememberPointer(e)
@@ -2476,6 +2585,7 @@ function show(i,dir=1){
  mount(stage,current)
  portrait.attach(current===2?stage.firstElementChild:null)
  if(current===0)queueGaze()
+ if(art)window.dispatchEvent(new Event('portfolio:cover'))
  updateCover()
  story.reunion.mount()
  if(!quiet()&&art){
@@ -3580,6 +3690,7 @@ function createMemory(){
   e.preventDefault();move(a===link)
  }
  const nextButton=$('.gm-finish button')
+ nextButton.before(projectMail(2))
  labelNext(nextButton,2)
  nextButton.onclick=()=>inspect(nextWork(2))
  // A short portrait viewport can show some of the next chapter already.
@@ -3629,6 +3740,15 @@ function createMemory(){
   playsFilm:()=>isOpen&&mode==='film'&&onScreen&&!dragging}
 }
 
+function projectMail(i){
+ const a=document.createElement('a')
+ a.className='discuss'
+ a.href='mailto:hello@mpanfilov.com?subject='+encodeURIComponent('Project inquiry — '+works[i][0])
+ a.setAttribute('aria-label','Discuss this project by email — '+works[i][0])
+ a.dataset.project=slugs[i]
+ a.innerHTML='Discuss this project <span aria-hidden="true">↗</span>'
+ return a
+}
 const story=createStory(),memory=createMemory()
 bindCoverEyes()
 function paint(i){
@@ -3639,6 +3759,8 @@ function paint(i){
   mono.textContent='01 / Game + installation concept'
   $('.copy p').textContent='A button that runs away, misses you and remembers the way you move.'
  }
+ notes.querySelector('.discuss')?.remove()
+ if(studies.includes(i))more.before(projectMail(i))
  dialog.dataset.study=slugs[i]
  labelNext(more,i)
  dialog.setAttribute('aria-label',works[i][0])
@@ -3999,6 +4121,7 @@ window.addEventListener('popstate',route)
 window.addEventListener('hashchange',route)
 all('.contact').forEach(b=>b.onclick=()=>{
  $('#mail').hidden=false;$('#detail').hidden=true
+ $('#mail a[href^="mailto:"]').href='mailto:hello@mpanfilov.com'
  dialog.setAttribute('aria-label','Get in touch');dialog.showModal()
  syncMotion()
 })
@@ -4030,6 +4153,7 @@ function createStory(){
  game.id='gamePlayer';game.setAttribute('aria-label','Are You Still Here? Play the game')
  game.innerHTML='<div class="player-bar"><button>← Back to project</button><a target="_blank" rel="noopener">Open in new tab ↗</a></div>'
  const link=game.querySelector('a');link.href=gameLink.href
+ q('.story-end').append(projectMail(0))
  let live=false,initialized=false,observer,watching=new Set(),filmVisible=false
  let inHero=true,measureFrame=0,section=-1
  const areas=all('.chapter'),chapterButtons=all('.chapters button')
@@ -4643,6 +4767,7 @@ const reactions=(()=>{
   document.body.append(contact)
   contact.append(mail)
   mail.hidden=false
+  mail.querySelector('a[href^="mailto:"]').href=projectMail(0).href
   contact.showModal()
   syncMotion()
  }
@@ -5640,7 +5765,7 @@ function resetConsole(){
   handoff.reset();points.replaceChildren();pathPoints=pts
   setInk(true);displayStroke(pts);q('.echo-ink').setAttribute('d',stroke.getAttribute('d'))
   singer.setAttribute('transform','translate('+pts.at(-1).join(' ')+')')
-  saveInk({pts});present();guide.reveal(board)
+  saveInk({pts});present();guide.reveal(board);window.mpAction?.('line_drawn','case')
   if(board===openingPad)sing(firstListen)
  })
 
@@ -5672,6 +5797,7 @@ function resetConsole(){
    if(el===openingPad&&pathPoints.length<2)drawCue.release(e.type==="pointerup")
    if(pathPoints.length>=2){
     saveInk({pts:pathPoints});present()
+    if(e.type==='pointerup')window.mpAction?.('line_drawn','case')
     if(e.type==='pointerup')guide.reveal(el)
     if(el===openingPad)sing(firstListen)
    }
@@ -5797,6 +5923,7 @@ function resetConsole(){
    c.width=2000;c.height=832;c.getContext('2d').drawImage(img,0,0)
    const link=document.createElement('a')
    link.download='Loop - My ticket.png';link.href=c.toDataURL();link.click()
+   window.mpAction?.('ticket_download','png')
    return true
   }catch{status.textContent='Could not save the ticket. Please try again.';return false}
  }
@@ -6195,6 +6322,7 @@ function resetConsole(){
     link.href=url;link.download='LOOP - Living Ticket.mp4'
     document.body.append(link);link.click();link.remove()
     setTimeout(()=>URL.revokeObjectURL(url),60000)
+    window.mpAction?.('ticket_download','mp4')
     status.textContent='MP4 ready · 1080 × 1920 · With sound'
     position=quiet()?0:4.72
     play(!quiet())
@@ -7487,6 +7615,141 @@ let strand=null,recoil=null
 let pressed=false,moved=false,pressAt=0,pressPos,holdId=null,touch=false,lifted=0
 let pulse=-1e4,origin={},hover=null,hoverAt=0,marker=null,guard=[],lanes=[],launchAt=0,returnAt=0
 let demoAt=null,controlPoint=null,demolink=null,demoNext=null
+// Borrow the actual M and V tips. Their current position and velocity survive
+// an interruption, so the scene can give control back on any frame.
+const hello=(()=>{
+ let visit=null,checked=false,seen=null,invited=false
+ const bell=(t,start,end)=>sin(PI*clamp((t-start)/(end-start),0,1))
+ const stage='.stage .eye:not(.outgoing) .planet'
+ function leave(){
+  if(!visit)return
+  const {orb}=visit
+  visit=null
+  delete canvas.dataset.hello
+  delete orb.dataset.hello
+  for(const k of ['--lean','--lift','--tilt','--squish'])orb.style.removeProperty(k)
+  window.dispatchEvent(new Event('portfolio:look-back'))
+ }
+ function reset(){
+  leave();checked=false;seen=null;invited=false
+ }
+ function movement(x,y,el){
+  if(visit&&hypot(x-visit.px,y-visit.py)<32&&el===visit.owner)return
+  if(seen&&hypot(x-seen.x,y-seen.y)>52)seen=null
+  leave();checked=false
+ }
+ function candidate(){
+  if(touch||pressed||recoil||demoAt!==null||seen||matchMedia('(prefers-reduced-motion:reduce)').matches)return
+  if(hover&&!hover.matches('.project'))return
+  const orb=hover?hover.querySelector('.thumb .eye .planet'):q(stage)
+  if(!orb||orb.style.transform||orb.closest('.outgoing'))return
+  const box=orb.getBoundingClientRect(),w=box.width
+  const cx=box.left+w*.5,cy=box.top+w*.477
+  if(w<52||cy<48||cy>height-52)return
+  const panel=orb.closest('.thumb,#feature').getBoundingClientRect()
+  const dx=pointer.x-cx,dy=pointer.y-cy
+  if(!invited&&(pointer.y<panel.top||pointer.y>panel.bottom||
+    (hover?pointer.x<panel.left||pointer.x>panel.right:hypot(dx,dy)>w*.56+118*scale)))return
+  // In the small festival photograph stay on the LED screen. On a remembered
+  // cover approach from the empty side, keeping the visitor's ink legible.
+  const card=!!hover
+  const dir=card?1:orb.closest('.recalled')&&cx>w*.47+95?-1:dx<0?-1:1
+  const room=card?panel.left+panel.width*.51-cx:dir>0?min(width,panel.right)-cx:cx-max(0,panel.left)
+  const radius=w*.43
+  const diagonal=!card&&room-radius<104*scale&&cy>radius+44
+  const unit=diagonal?min(scale,.76):min(scale,(room-radius-8)/(card?90:129),w/(card?100:175))
+  if(unit<.31)return
+  return {orb,owner:hover,card,cx,cy,radius,dir,unit,diagonal,px:pointer.x,py:pointer.y,pupil:orb.querySelector('.pupil')}
+ }
+ function update(t,idle){
+  if(visit&&(!visit.orb.isConnected||visit.orb.closest('.outgoing')||visit.orb.style.transform||pressed)){
+   reset();return
+  }
+  if(!visit&&!checked&&idle>=(hover?340:275)&&t-launchAt>=(hover?300:540)){
+   if(invited&&q(stage)?.style.transform){lastMove=t;return}
+   const v=candidate()
+   checked=true
+   if(v){
+    visit={...v,at:t}
+    seen={x:pointer.x,y:pointer.y}
+    invited=false
+   }
+  }
+  if(!visit)return
+  const v=visit,u=v.time=(t-v.at)/1000
+  if(u>3.28){
+   leave()
+   if(!hover)land(t)
+   else hoverAt=t
+   return
+  }
+  const {orb,dir,unit,card}=v
+  const beat=u<.64?'notice':u<1.19?'dare':u<1.52?'tap':u<2.14?'surprise':u<2.74?'smile':'goodbye'
+  if(orb.dataset.hello!==beat)canvas.dataset.hello=orb.dataset.hello=beat
+  const peek=bell(u,.14,1.27),hit=bell(u,1.22,1.48),jump=bell(u,1.46,1.94)
+  const bounce=bell(u,1.92,2.14),nod=bell(u,2.17,2.65)
+  const reach=card?3:10
+  orb.style.setProperty('--lean',dir*unit*reach*(peek-.95*hit-.45*jump+.52*nod)+'px')
+  orb.style.setProperty('--lift',unit*reach*(.46*hit-1.9*jump+.47*bounce+.44*nod)+'px')
+  orb.style.setProperty('--tilt',dir*(5*peek-7*jump+5*nod)+'deg')
+  orb.style.setProperty('--squish',(.055*hit-.045*jump+.043*bounce+.023*nod).toFixed(4))
+  return v
+ }
+ function goal(i){
+  const {time:t,dir,cx,cy,radius:R,unit:s,card}=visit
+  const tap=ease((t-.78)/.36)-ease((t-1.18)/.21)
+  const startle=bell(t,1.16,1.97),second=bell(t,1.39,2.03)
+  const nod=bell(t,2.06+i*.15,2.56+i*.15)
+  const shrink=card?.63:1
+  let along,up
+  if(!i){
+   along=shrink*(58-57*tap+47*startle-18*nod)
+   up=shrink*(-36+36*tap-49*startle+12*nod-6*sin(t*5))
+  }else{
+   along=shrink*(103-12*bell(t,.3,1.08)+13*second-34*nod)
+   up=shrink*(28+15*bell(t,.4,1.14)+26*second-14*nod+6*sin(t*5))
+  }
+  const size=(i?17:23)*s*(card?.8:1)
+  // Fan the two actors out along the arc on narrow screens.
+  const tilt=visit.diagonal?-.85+up*s/(R+1):0
+  const distance=R+size*.46+s*along
+  const x=clamp(cx+dir*distance*cos(tilt),20,width-20)
+  const y=tilt?max(86,cy+distance*sin(tilt)):cy+up*s
+  const angle=atan2(cy-y,cx-x)-half
+  const turn=i?dir*.86*second:dir*1.28*startle
+  return {x,y,r:angle+turn+dir*.28*nod,size}
+ }
+ function look(){
+  if(!visit)return
+  const {time:t,orb,pupil}=visit
+  const swap=bell(t,.09,.64)+bell(t,1.53,2.30)
+  const x=mix(nodes[0].x,nodes[1].x,swap),y=mix(nodes[0].y,nodes[1].y,swap)
+  const b=orb.getBoundingClientRect()
+  const dx=x-b.left-b.width*.5,dy=y-b.top-b.width*.45,k=30/max(1,hypot(dx,dy))
+  pupil.setAttribute('transform','translate('+dx*k+' '+dy*k+')')
+ }
+ // A coarse pointer has no hover. A deliberate switch to the cover invites
+ // the pair once, without swallowing a tap, a swipe or native scrolling.
+ function invite(){
+  reset()
+  if(!matchMedia('(hover:none)').matches)return
+  const orb=q(stage)
+  if(!orb)return
+  setTimeout(()=>{
+   if(!orb.isConnected||orb.closest('.outgoing')||blocked()||pressed||matchMedia('(prefers-reduced-motion:reduce)').matches)return
+   if(phase!=='rest'&&!touch)return
+   const b=orb.getBoundingClientRect()
+   if(b.top<0||b.bottom>height)return
+   rest()
+   pointer={x:b.left+b.width*.8,y:b.top+b.height*.35}
+   invited=true;begin(now())
+  },720)
+ }
+ window.addEventListener('portfolio:cover',invite)
+ window.addEventListener('DOMContentLoaded',invite,{once:true})
+ return {reset,leave,movement,update,goal,look}
+})()
+
 // Let the project transition start at the two visible tips, even mid-flight.
 canvas.dock=()=>rest();canvas.tipPositions=()=>nodes.map(({x,y,r,size})=>({x,y,r,size}))
 canvas.resumeMarker=el=>{
@@ -7596,6 +7859,7 @@ function clearWiggle(){
  gesture=null
 }
 function rest(remember=false){
+ hello.reset()
  clearTimeout(waitForSplit);viaLogo=false;exitPoint=null
  parked=remember===true&&demoAt===null&&!touch?{...pointer}:null
  clearWiggle()
@@ -7670,6 +7934,7 @@ function inlaySeats(brand){
  }))
 }
 function fly(t,toN){
+ hello.reset()
  clearTimeout(waitForSplit)
  phase=toN?'return':'split';returnAt=t
  pressed=false;holdId=null;strand=recoil=null;followDelay=0;marker=null
@@ -7733,6 +7998,7 @@ function drawFlight(t){
 }
 
 function move(x,y,time,el){
+ hello.movement(x,y,el)
  if(el?.matches('.brand')){
   if(!touch)visitLogo(el,x,y,time)
   return
@@ -7755,6 +8021,7 @@ function move(x,y,time,el){
  }
 }
 function press(t){
+ hello.reset()
  if(phase!=='active')begin(t)
  pairUp(t)
  pressed=true;pressAt=t;pressPos={...pointer};moved=false
@@ -8006,7 +8273,8 @@ function tick(t){
  const snap=recoil?clamp((t-recoil.at)/recoil.duration,0,1):1
  if(snap>=1)recoil=null
  const sinceV=t-launchAt-followDelay,waitingV=followDelay>0&&sinceV<0
- if(!pressed&&phase==='active'){
+ const meeting=phase==='active'&&hello.update(t,idle)
+ if(!pressed&&phase==='active'&&!meeting){
   if(touch&&lifted&&t-lifted>1800)land(t)
   else if(!hover&&idle>=settleMs&&state==='orbit'&&t-orbitAt>=orbitMs)land(t)
  }
@@ -8022,7 +8290,7 @@ function tick(t){
  // momentary lunge through the cursor. Ordinary chases keep their old timing.
  const quietMs=recoil||state==='orbit'?70:settleMs
  const ready=idle>=quietMs&&(!followDelay||sinceV>=260)
- indicate(pressed?'thread':hover?'focus':ready?'orbit':'chase',t)
+ indicate(meeting?'hello':pressed?'thread':hover?'focus':ready?'orbit':'chase',t)
  if(state==='orbit')theta+=dt*2.15*spin
  const holding=pressed&&!hover
  nodes.forEach((n,i)=>{
@@ -8039,9 +8307,10 @@ function tick(t){
   return
  }
  const pursuit=i===1&&followDelay?1-ease((sinceV-150)/(catchUpMs-150)):0
- const goal=target(i,t,pursuit)
+ const goal=meeting?hello.goal(i):target(i,t,pursuit)
  const soft=i===1&&state==='chase'
- if(holding){
+ if(meeting)spring(n,goal,i?390:695,i?34:39,dt)
+ else if(holding){
   spring(n,goal,i?121:325,i?15:30,dt)
   if(i===0){
    // Let M settle into place on press, then limit how far it can lag behind.
@@ -8059,6 +8328,7 @@ function tick(t){
  if(state==='chase'&&hypot(n.vx,n.vy)>75)r=atan2(n.vy,n.vx)-half
  n.r+=wrap(r-n.r)*(1-exp(-dt*17))
  })
+ if(meeting)hello.look()
  const [a,b]=nodes,dx=b.x-a.x,dy=b.y-a.y,d=hypot(dx,dy)||.01
  if(d<22*scale&&!hover&&!waitingV){
  const f=(22*scale-d)*.45/d;a.x-=dx*f;a.y-=dy*f;b.x+=dx*f;b.y+=dy*f
