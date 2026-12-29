@@ -2137,6 +2137,20 @@ dialog#fileOptions{
 .planet[data-bounce=squash] .lid,.planet[data-bounce=joy] .lid{opacity:0;transform:scaleY(.035)}
 .planet[data-bounce=squash] .laugh,.planet[data-bounce=joy] :is(.laugh,.rosy,.smile){opacity:1}
 .planet[data-bounce] :is(.smile,.rosy){transition:opacity 95ms ease}
+/* The live touch area stops short of navigation and captions. */
+.rally-zone{position:fixed;left:0;right:0;z-index:8;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;transition:opacity .26s}
+.rally-core{position:absolute;inset:0 6%;touch-action:none}
+dialog.game-story .rally-zone{position:absolute}
+.rally-call{position:absolute;display:flex;align-items:center;gap:.48em;top:4px;left:max(5vw,env(safe-area-inset-left));font:500 13px/1.1 Arial,sans-serif;letter-spacing:-.03em;color:#a1e3e4;pointer-events:none;text-shadow:0 1px 6px #060415,0 1px 12px #060415;min-height:28px;transition:color .14s}
+.rally-call.right{left:auto;right:max(5vw,env(safe-area-inset-right))}
+.rally-call:before,.rally-call:after{content:"";width:7px;height:8px;background:#85ced1;clip-path:polygon(0 0,100% 50%,0 100%);transition:transform .16s ease-out}
+.rally-call:after{transform:rotate(180deg)}
+.rally-zone[data-ready] .rally-call,.rally-zone[data-held] .rally-call,.rally-zone.counting .rally-call{font-size:21px;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.rally-zone[data-ready] .rally-call,.rally-zone[data-held] .rally-call{color:#ffe135}
+.rally-zone[data-ready] .rally-call:before{transform:translateX(-4px) rotate(-24deg)}
+.rally-zone[data-ready] .rally-call:after{transform:translateX(4px) rotate(204deg)}
+.rally-zone.ending{opacity:0;pointer-events:none}
+@media(max-height:460px){.rally-call{top:0;font-size:12px;min-height:21px}}
 </style><script>window.pocketPulse=ms=>{if(navigator.vibrate&&matchMedia("(pointer:coarse) and (prefers-reduced-motion:no-preference)").matches&&!document.documentElement.classList.contains("paused"))navigator.vibrate(ms)}</script><style>/* Live studies. The visual always sits behind the masthead and the copy. */
 dialog.case-view:is([data-study=signal-study],[data-study=hollow-breath]) .visual{
  height:100dvh;min-height:0;pointer-events:auto;touch-action:pan-y pinch-zoom
@@ -4452,14 +4466,14 @@ pocketNavigation()
  }
  function follow(now){
   const p=palm
-  if(!p||quiet()||!p.el.isConnected||p.el.closest('.outgoing')||dialog.open!==p.inCase){clear();return}
+  if(!p||p.started&&!board||quiet()||!p.el.isConnected||p.el.closest('.outgoing')||dialog.open!==p.inCase){clear();return}
   const age=now-p.at
   if(age>=145||p.started){
    if(!p.started){
     p.started=true;eyePress=null;p.epoch=now
     const home=p.el.getBoundingClientRect()
     p.cx=home.left+home.width/2;p.cy=home.top+home.height/2;p.w=home.width
-    board=$('#duet').catchEye(p,queueGaze)
+    board=$('#duet').catchEye(p,()=>{board=null;queueGaze()})
     if(!p.inCase){
      document.documentElement.setAttribute('data-peeking','')
      $('#feature').setAttribute('data-peeked','')
@@ -4482,6 +4496,8 @@ pocketNavigation()
  }
  document.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch'||quiet())return
+  // While the eye is airborne the active trampoline owns this contact.
+  if(board?.flying&&e.target.closest('.rally-zone'))return
   if(board||palm)clear()
   if(!e.isPrimary)return
   const el=e.target.closest('.stage .eye:not(.outgoing) .planet,.game-story .visual .planet')
@@ -8732,7 +8748,9 @@ canvas.catchEye=(p,onDone)=>{
   pen.scale(d,d);dialog.append(layer);dialog.classList.add('catching')
  }
  let power=0,span=0,x,y,flying=false,raf=0,done=false,initial,at,drop,press,flight,air,mark,second
- let previous=0
+ let previous=0,clock=0,originX=0,targetX=0,baseY=0,side=p.side
+ let zone,label,queued=null,grip=null,score=0,lastPose
+ let strain=0,braced=0,heldAt=0,slack=0,bursts=null
  const lean=(a,b,f)=>a+wrap(b-a)*f
  const pupil=el.querySelector('.pupil')
  const api={inCase,follow,tip,lift,cancel,get flying(){return flying},get sag(){return unit*(10-7*power)},
@@ -8774,48 +8792,177 @@ canvas.catchEye=(p,onDone)=>{
   if(done)return
   done=true;cancelAnimationFrame(raf)
   if(trampoline===api)trampoline=null
+  zone?.remove();queued=grip=null
   if(inCase){layer.remove();dialog.classList.remove('catching')}
   el.style.removeProperty('transform');delete el.dataset.bounce
   if(!inCase&&flying&&phase==='active'&&nodes===ends)land(now())
   onDone()
  }
+ // One tap arms one return. Capture the touch on the art, keeping the
+ // masthead, captions and scrolling gutters available throughout the game.
+ function openRally(){
+  zone=document.createElement('div')
+  zone.className='rally-zone';zone.setAttribute('aria-hidden','true')
+  // The case scrolls inside a dialog. A fixed child would send an edge
+  // swipe to the page behind it instead of the scrollable case.
+  zone.style.top=(roof+(inCase?dialog.scrollTop:0))+'px'
+  zone.style.height=max(1,floor-roof)+'px'
+  zone.innerHTML='<div class="rally-core"></div><span class="rally-call">Tap to bounce</span>'
+  label=zone.lastElementChild
+  label.classList.toggle('right',x<W*.47||W>innerHeight)
+  ;(inCase?dialog:document.body).append(zone)
+  zone.addEventListener('pointerdown',e=>{
+   e.stopPropagation()
+   if(done||!e.isPrimary||e.pointerType!=='touch'||queued||grip?.down)return
+   const time=now()
+   const position=clamp((time-at-drop-press)/flight,0,1)
+   queued={id:e.pointerId,down:true,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,
+    precision:sin(position*PI)**2}
+   zone.setPointerCapture(e.pointerId)
+   zone.dataset.ready=''
+   label.textContent='×'+max(1,score)
+   zone.classList.add('counting')
+   label.animate([{transform:'scale(.94)'},{transform:'scale(1.17)'},{transform:'none'}],{duration:206})
+   window.pocketPulse(7)
+  })
+  function steer(e){
+   e.stopPropagation()
+   const hand=queued||grip
+   if(!hand?.down||hand.id!==e.pointerId)return
+   hand.x=e.clientX;hand.y=e.clientY
+   if(e.type==='pointerup')hand.down=false
+  }
+  zone.addEventListener('pointermove',steer)
+  zone.addEventListener('pointerup',steer)
+  zone.addEventListener('lostpointercapture',e=>{
+   const hand=queued||grip
+   if(hand?.id===e.pointerId&&hand.down)hand.down=false
+  })
+  zone.addEventListener('click',e=>{e.preventDefault();e.stopPropagation()})
+  zone.addEventListener('contextmenu',e=>e.preventDefault())
+ }
+ function launch(){
+  const headroom=y-roof-diameter-4
+  air=min(max(24,headroom),unit*(74+99*power))
+  flight=628+air*1.14
+  mark=drop+press+flight
+ }
+ function snapshot(bend){
+  const [a,b]=ends,d=hypot(a.x-b.x,a.y-b.y)||1
+  initial={ends:ends.map(v=>({...v})),cx:(a.x+b.x)*.5+(b.y-a.y)/d*bend,cy:(a.y+b.y)*.5-(b.x-a.x)/d*bend}
+ }
+ function catchAgain(t,late){
+  grip=queued;queued=null
+  delete zone.dataset.ready
+  // Carry the same landing through into the next compression. A late save
+  // during the little exit hop starts at the current, still visible pose.
+  if(late){
+   p.pose=lastPose
+   snapshot(-api.sag*2)
+  }
+  at=t;previous=0;drop=late?178:0;press=202
+  heldAt=0;originX=x;targetX=x
+  grip.base=power;grip.width=span;grip.home=x;grip.level=y
+  grip.power=min(1,.44+.36*grip.precision+.055*min(score,4))
+  launch()
+ }
+ function aimReturn(t,age,step){
+  const u=clamp((age-drop)/press,0,1)
+  const drag=grip.x-grip.startX,pull=grip.y-grip.startY
+  const fraction=ease(u*1.9)
+  if(grip.down&&u>=.5){
+   if(!heldAt){heldAt=t;zone.dataset.held=''}
+   const f=1-exp(-step/73)
+   const reach=min(W*.32,110)
+   const aim=clamp(grip.home+drag,reach+10,W-reach-10)
+   x=mix(x,aim,f)
+   strain=mix(strain,clamp(pull/85+(t-heldAt)/1200,0,1),f)
+  }
+  power=mix(grip.base,min(1,grip.power+.33*strain),fraction)
+  // Lower the catch gradually when a high toss would hit the masthead.
+  const room=roof+diameter+unit*(74+99*power)+4
+  const low=floor-min(available*.24,67)
+  y=mix(grip.level,min(low,max(baseY,room),grip.level+24*unit),fraction)
+  span=mix(grip.width,min((W-52)*.46,unit*(65+38*power)),fraction)
+  launch()
+  if(u>=1){
+   originX=x
+   const delta=clamp((grip.x-x)*.63+drag*.32,-W*.34,W*.34)
+   targetX=clamp(x+delta,span+18,W-span-18)
+   side=Math.abs(delta)>10?Math.sign(delta):-side
+   grip=null;strain=0;heldAt=0
+   delete zone.dataset.held
+  }
+ }
+ function countBounce(){
+  score++
+  zone.dataset.bounces=String(score)
+  if(score%3===0)bursts=ends.map(n=>({x:n.x,y:n.y}))
+  if(score<2&&!queued)return
+  label.textContent='×'+score
+  zone.classList.add('counting')
+  label.animate([{transform:'scale(.86)'},{transform:'scale(1.31)',offset:.42},{transform:'none'}],{duration:285})
+ }
+ function celebrate(elapsed){
+  if(!bursts)return
+  const f=elapsed/425
+  if(f>=1){bursts=null;return}
+  pen.save()
+  pen.globalAlpha=1-ease((f-.4)/.6)
+  for(let i=0;i<2;i++){
+   const origin=bursts[i]
+   for(let k=0;k<6;k++){
+    const v=unit*(38+(k%3)*13),a=.39+.43*k
+    const dx=v*cos(a)*f,dy=unit*57*f*f-v*1.48*sin(a)*f
+    const size=unit*(1.9+k%3)*sin(PI*f)**.4
+    pen.fillStyle=['#ffe135',tone,'#fc8cad'][k%3]
+    pen.beginPath();pen.arc(origin.x+(i?1:-1)*dx,origin.y+dy,size,0,tau);pen.fill()
+   }
+  }
+  pen.restore()
+ }
  function lift(){
   if(done)return
   if(ends.length!==2||!inCase&&(nodes!==ends||phase!=='active')){cancel();return}
   at=now();flying=true
-  const [a,b]=ends
-  const d=hypot(a.x-b.x,a.y-b.y)||1
-  const bend=inCase?-2*api.sag:strand?.bend||0
-  initial={ends:ends.map(v=>({...v})),cx:(a.x+b.x)*.5+(b.y-a.y)/d*bend,cy:(a.y+b.y)*.5+(a.x-b.x)/d*bend}
+  snapshot(inCase?-2*api.sag:strand?.bend||0)
   if(!inCase){
    pressed=false;holdId=null;recoil=strand=null;followDelay=0
    for(const n of ends){n.vx=n.vy=0;n.tail.length=0}
   }
-  // Leave room above the cord for the apex, even on a rotated phone.
-  const headroom=y-roof-diameter-4
-  air=min(max(24,headroom),unit*(74+99*power))
   drop=clamp(245+(p.pose.w-diameter)*.32,235,365)
   press=208-38*power
-  flight=425+air*1.29
-  mark=drop+press+flight
-  second=143
+  second=143;originX=targetX=x;baseY=y;clock=at
+  launch();openRally()
   raf=requestAnimationFrame(play)
  }
  function play(t){
   if(done)return
   if(!el.isConnected||el.closest('.outgoing')||inCase!==dialog.open||dialog.classList.contains('travelling')||
     root.classList.contains('paused')||document.hidden||(!inCase&&blocked())||matchMedia('(prefers-reduced-motion:reduce)').matches){cancel();return}
-  const age=max(0,t-at),after=age-mark-second
+  const step=clamp(t-clock,0,45);clock=t
+  if(queued&&t-at>=mark)catchAgain(t,t-at>mark+second*.56)
+  // Stall the clock only at maximum compression. A held finger can steer,
+  // then release without advancing an entire flight in a single frame.
+  if(grip?.down&&t-at>drop+press*.5)at=t-drop-press*.5
+  const age=max(0,t-at)
+  if(grip)aimReturn(t,age,step)
+  const after=age-mark-second
   if(after>668){cancel();return}
+  if(after>332)zone.classList.add('ending')
+  if(previous<drop+press&&age>=drop+press)countBounce()
   const before=age<drop,first=age>=drop&&age<drop+press
   const again=age>=mark&&after<=0
-  const f=ease(age/drop),s=p.side
+  const f=drop?ease(age/drop):1,s=side
   const u=clamp((age-drop-press)/flight,0,1)
+  if(u>0)x=mix(originX,targetX,ease(u))
   const compression=first?sin(PI*(age-drop)/press):again?.44*sin(PI*(age-mark)/second):0
   const elapsed=age-drop-press
   const ring=elapsed>0&&u<1?-(12+8*power)*exp(-elapsed/116)*sin(elapsed*.043)*(1-ease((u-.70)/.3)):0
   const recoil=after>0?-10*exp(-after/140)*sin(after*.042):0
-  const sag=api.sag+compression*(39+17*power)*unit
+  braced+=((queued||grip?1:0)-braced)*(1-exp(-step/56))
+  slack=(1-braced)*sin(PI*u)**.68
+  const sag=api.sag+slack*14*unit+compression*(39+17*power+10*strain)*unit
   const contact=y+sag+ring+recoil
   const home=ease(after/606)
   let cx=x,cy=y+api.sag,w=diameter,turn=0,squash=1
@@ -8843,10 +8990,11 @@ canvas.catchEye=(p,onDone)=>{
    w=mix(w,p.w,ease((after-66)/515))*(1+.035*sin(PI*clamp((after-395)/190,0,1)))
    turn=-s*pop*11;squash=1+.06*pop-.05*sin(PI*clamp((after-425)/160,0,1))
   }
-  const expression=before?'watch':compression>.37?'squash':u>.24&&u<.74||after>0&&after<465?'joy':'look'
+  const expression=heldAt&&t-heldAt>260?'look':before?'watch':compression>.37?'squash':u>.24&&u<.74||after>0&&after<465?'joy':'look'
+  lastPose={x:cx,y:cy,w,r:turn}
   if(el.dataset.bounce!==expression)el.dataset.bounce=expression
   el.style.transform='translate('+(cx-p.cx)+'px,'+(cy-p.cy)+'px) rotate('+turn+'deg) scale('+w/p.w/Math.sqrt(squash)+','+w/p.w*squash+')'
-  const look=before?0:sin(PI*u*2)*span
+  const look=heldAt&&grip?grip.x-x:before?0:sin(PI*u*2)*span
   pupil.setAttribute('transform','translate('+clamp((x+look-cx)*.48,-31,31)+' '+(before?34:24-9*compression)+')')
   if(previous<drop+press*.37&&age>=drop+press*.37)window.pocketPulse(11+Math.round(power*9))
   previous=age
@@ -8854,7 +9002,7 @@ canvas.catchEye=(p,onDone)=>{
   const yank=elapsed>0?sin(PI*clamp(elapsed/190,0,1)):0
   for(let i=0;i<2;i++){
    const n=ends[i],a=initial.ends[i],side=i?1:-1
-   const reach=min(span+unit*(10+9*power-14*compression+8*yank+19*cheer),x-14,W-x-14)
+   const reach=min(span+unit*(10+9*power-14*compression+8*yank+19*cheer-15*slack+20*braced),x-14,W-x-14)
    n.x=mix(a.x,x+side*reach,f)
    n.y=mix(a.y,y+unit*(7*compression-5*yank-17*cheer),f)
    n.size=mix(a.size,(i?17:20)*(1+.09*compression),f)
@@ -8873,7 +9021,8 @@ canvas.catchEye=(p,onDone)=>{
   }
   // The centre of a quadratic Bézier is halfway from its chord to its control.
   const controlY=2*contact-(ends[0].y+ends[1].y)*.5
-  drawLine(mix(initial.cx,x,f),mix(initial.cy,controlY,f),1-ease((after-55)/190),1.55+1.15*compression+.45*power)
+  drawLine(mix(initial.cx,x,f),mix(initial.cy,controlY,f),(1-ease((after-55)/190))*(1-.62*slack),1.55+1.15*compression+.45*power+.72*braced)
+  if(elapsed>=0)celebrate(elapsed)
   raf=requestAnimationFrame(play)
  }
  return api
