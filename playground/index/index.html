@@ -2137,12 +2137,25 @@ dialog#fileOptions{
 .planet[data-bounce=squash] .lid,.planet[data-bounce=joy] .lid{opacity:0;transform:scaleY(.035)}
 .planet[data-bounce=squash] .laugh,.planet[data-bounce=joy] :is(.laugh,.rosy,.smile){opacity:1}
 .planet[data-bounce] :is(.smile,.rosy){transition:opacity 95ms ease}
+.planet[data-bounce] .rally-grin{opacity:0;transform-origin:300px 423px;transform:scale(.7,.3);transition:opacity 75ms,transform 115ms ease-out}
+.planet[data-bounce] .rosy{transform-origin:300px 335px;transform:scale(calc(1 + .08 * var(--delight,0)),calc(1 + .74 * var(--delight,0)))}
+.planet[data-bounce=look] .rosy{opacity:var(--delight,0)}
+.planet[data-bounce=joy] .smile{opacity:0}
+.planet[data-bounce=joy] .rally-grin{opacity:1;transform:none}
+.planet[data-bounce=joy] .laugh{transform-origin:300px 272px;transform:translateY(calc(-37px * var(--delight,0))) scaleX(calc(1 + .28 * var(--delight,0)))}
 /* The live touch area stops short of navigation and captions. */
 .rally-zone{position:fixed;left:0;right:0;z-index:8;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;transition:opacity .26s}
 .rally-core{position:absolute;inset:0 6%;touch-action:none}
 dialog.game-story .rally-zone{position:absolute}
-.rally-call{position:absolute;display:flex;align-items:center;gap:.48em;top:4px;left:max(5vw,env(safe-area-inset-left));font:500 13px/1.1 Arial,sans-serif;letter-spacing:-.03em;color:#a1e3e4;pointer-events:none;text-shadow:0 1px 6px #060415,0 1px 12px #060415;min-height:28px;transition:color .14s}
-.rally-call.right{left:auto;right:max(5vw,env(safe-area-inset-right))}
+.rally-call,.rally-best{position:absolute;display:flex;align-items:center;gap:.48em;top:4px;left:max(5vw,env(safe-area-inset-left));font:500 13px/1.1 Arial,sans-serif;letter-spacing:-.03em;color:#a1e3e4;pointer-events:none;text-shadow:0 1px 6px #060415,0 1px 12px #060415;min-height:28px;transition:color .14s}
+.rally-call.right,.rally-call:not(.right)+.rally-best{left:auto;right:max(5vw,env(safe-area-inset-right))}
+.rally-best{color:#ffe9b5;font-variant-numeric:tabular-nums}
+.rally-best:not(:empty)::before{content:"";width:13px;height:15px;background:#ffe135;clip-path:polygon(50% 0,65% 36%,100% 50%,65% 64%,50% 100%,35% 64%,0 50%,35% 36%)}
+.rally-zone[data-record] .rally-best{color:#ffe135;font-weight:700;font-size:15px;animation:best-pop .54s ease-out}
+.rally-zone[data-record] .rally-best::before{background:#fc8cad;animation:best-spin .7s ease-out}
+@keyframes best-pop{0%{transform:scale(.78)}41%{transform:scale(1.22) rotate(-5deg)}72%{transform:scale(.95)}}
+@keyframes best-spin{50%{transform:rotate(180deg) scale(1.7)}100%{transform:rotate(360deg)}}
+@media(orientation:landscape){.rally-call.right+.rally-best{left:auto;right:max(5vw,env(safe-area-inset-right));top:26px}}
 .rally-call:before,.rally-call:after{content:"";width:7px;height:8px;background:#85ced1;clip-path:polygon(0 0,100% 50%,0 100%);transition:transform .16s ease-out}
 .rally-call:after{transform:rotate(180deg)}
 .rally-zone[data-ready] .rally-call,.rally-zone[data-held] .rally-call,.rally-zone.counting .rally-call{font-size:21px;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
@@ -2150,7 +2163,7 @@ dialog.game-story .rally-zone{position:absolute}
 .rally-zone[data-ready] .rally-call:before{transform:translateX(-4px) rotate(-24deg)}
 .rally-zone[data-ready] .rally-call:after{transform:translateX(4px) rotate(204deg)}
 .rally-zone.ending{opacity:0;pointer-events:none}
-@media(max-height:460px){.rally-call{top:0;font-size:12px;min-height:21px}}
+@media(max-height:460px){.rally-call,.rally-best{top:0;font-size:12px;min-height:21px}}
 </style><script>window.pocketPulse=ms=>{if(navigator.vibrate&&matchMedia("(pointer:coarse) and (prefers-reduced-motion:no-preference)").matches&&!document.documentElement.classList.contains("paused"))navigator.vibrate(ms)}</script><style>/* Live studies. The visual always sits behind the masthead and the copy. */
 dialog.case-view:is([data-study=signal-study],[data-study=hollow-breath]) .visual{
  height:100dvh;min-height:0;pointer-events:auto;touch-action:pan-y pinch-zoom
@@ -8722,6 +8735,23 @@ const hello=(()=>{
 // Give the two live logo tips and the yellow SVG a common contact point.
 // Inside the project the two corner marks take over, above the modal backdrop.
 let trampoline=null
+// Only the longest rally is shared by the cover and the project page.
+const rallyMemory=(()=>{
+ const key='mpanfilov.trampoline.best.v1'
+ let unsaved=0
+ function read(){
+  try{
+   const value=Number(localStorage.getItem(key))
+   if(Number.isSafeInteger(value)&&value>0)return max(value,unsaved)
+  }catch{}
+  return unsaved
+ }
+ function save(count){
+  try{localStorage.setItem(key,String(count));unsaved=0}
+  catch{unsaved=count}
+ }
+ return {read,save}
+})()
 canvas.catchEye=(p,onDone)=>{
  const {el,inCase}=p,view=el.closest(inCase?'.visual':'#feature')
  const limit=view.getBoundingClientRect()
@@ -8751,6 +8781,9 @@ canvas.catchEye=(p,onDone)=>{
  let previous=0,clock=0,originX=0,targetX=0,baseY=0,side=p.side
  let zone,label,queued=null,grip=null,score=0,lastPose
  let strain=0,braced=0,heldAt=0,slack=0,bursts=null
+ let best,target,badge,grin,level=0,party=null
+ // Keep a clear row for the score and best above the highest toss.
+ const scoreRoom=W>innerHeight?0:29
  const lean=(a,b,f)=>a+wrap(b-a)*f
  const pupil=el.querySelector('.pupil')
  const api={inCase,follow,tip,lift,cancel,get flying(){return flying},get sag(){return unit*(10-7*power)},
@@ -8793,6 +8826,8 @@ canvas.catchEye=(p,onDone)=>{
   done=true;cancelAnimationFrame(raf)
   if(trampoline===api)trampoline=null
   zone?.remove();queued=grip=null
+  grin?.remove()
+  el.style.removeProperty('--delight')
   if(inCase){layer.remove();dialog.classList.remove('catching')}
   el.style.removeProperty('transform');delete el.dataset.bounce
   if(!inCase&&flying&&phase==='active'&&nodes===ends)land(now())
@@ -8807,9 +8842,15 @@ canvas.catchEye=(p,onDone)=>{
   // swipe to the page behind it instead of the scrollable case.
   zone.style.top=(roof+(inCase?dialog.scrollTop:0))+'px'
   zone.style.height=max(1,floor-roof)+'px'
-  zone.innerHTML='<div class="rally-core"></div><span class="rally-call">Tap to bounce</span>'
-  label=zone.lastElementChild
+  zone.innerHTML='<div class="rally-core"></div><span class="rally-call">Tap to bounce</span><span class="rally-best"></span>'
+  label=zone.querySelector('.rally-call')
+  badge=zone.lastElementChild
+  target=best=rallyMemory.read()
+  if(best)badge.textContent='Best ×'+best
   label.classList.toggle('right',x<W*.47||W>innerHeight)
+  grin=document.createElementNS('http://www.w3.org/2000/svg','g')
+  grin.setAttribute('class','rally-grin')
+  el.querySelector('.body').append(grin)
   ;(inCase?dialog:document.body).append(zone)
   zone.addEventListener('pointerdown',e=>{
    e.stopPropagation()
@@ -8842,7 +8883,7 @@ canvas.catchEye=(p,onDone)=>{
   zone.addEventListener('contextmenu',e=>e.preventDefault())
  }
  function launch(){
-  const headroom=y-roof-diameter-4
+  const headroom=y-roof-diameter-4-scoreRoom
   air=min(max(24,headroom),unit*(74+99*power))
   flight=628+air*1.14
   mark=drop+press+flight
@@ -8880,7 +8921,7 @@ canvas.catchEye=(p,onDone)=>{
   }
   power=mix(grip.base,min(1,grip.power+.33*strain),fraction)
   // Lower the catch gradually when a high toss would hit the masthead.
-  const room=roof+diameter+unit*(74+99*power)+4
+  const room=roof+diameter+unit*(74+99*power)+4+scoreRoom
   const low=floor-min(available*.24,67)
   y=mix(grip.level,min(low,max(baseY,room),grip.level+24*unit),fraction)
   span=mix(grip.width,min((W-52)*.46,unit*(65+38*power)),fraction)
@@ -8894,14 +8935,98 @@ canvas.catchEye=(p,onDone)=>{
    delete zone.dataset.held
   }
  }
- function countBounce(){
+ function countBounce(t){
   score++
   zone.dataset.bounces=String(score)
-  if(score%3===0)bursts=ends.map(n=>({x:n.x,y:n.y}))
+  // The first run sets a benchmark. Only the first improvement in a run
+  // starts a party, even though every further takeoff raises the best.
+  if(score>best){
+   best=max(best,rallyMemory.read())
+   if(score>best){
+    rallyMemory.save(score)
+    best=score
+   }else if(!zone.dataset.record){
+    target=best
+    badge.textContent='Best ×'+best
+   }
+   if(target&&score>target&&!zone.dataset.record){
+    zone.dataset.record=String(score)
+    badge.textContent='New best!'
+    party={start:t,tips:ends.map(n=>({x:n.x,y:n.y}))}
+    window.pocketPulse(24)
+   }
+  }
+  level=(score-1)/(score+2)
+  el.style.setProperty('--delight',String(level))
+  smile()
+  if(score%3===0&&party?.start!==t)bursts=ends.map(n=>({x:n.x,y:n.y}))
   if(score<2&&!queued)return
   label.textContent='×'+score
   zone.classList.add('counting')
   label.animate([{transform:'scale(.86)'},{transform:'scale(1.31)',offset:.42},{transform:'none'}],{duration:285})
+ }
+ // The cover and detail page share a single eye. Grow a temporary smile
+ // under it so the original artwork is untouched when the game ends.
+ function smile(){
+  // Keep the corners clear of the cheeks even on a very long run.
+  const size=min(.5,level)+.35*max(0,level-.5)
+  const halfWidth=39+101*size,top=417-78*size
+  const deep=size*155,lip=top+17+deep*.47
+  const left=300-halfWidth,right=300+halfWidth
+  let path='M'+left+' '+top+' Q300 '+(top+35)+' '+right+' '+top
+  if(score>1)path+=' C'+(right-8)+' '+(lip+deep)+' '+(left+8)+' '+(lip+deep)+' '+left+' '+top+'Z'
+  const tongue=halfWidth*.49
+  const bottom=top+(lip+deep-top)*.75
+  grin.innerHTML='<path d="'+path+'" fill="'+(score===1?'none':'#171424')+'" stroke="#171424" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>'+
+   (score<3?'':'<path fill="#ff86a2" d="M'+(300-tongue)+' '+(bottom-13)+' q'+tongue+' '+(-44*level)+' '+(tongue*2)+' 0 Q300 '+(bottom+9)+' '+(300-tongue)+' '+(bottom-13)+'"/>')
+ }
+ function delight(cx,cy,u,salute){
+  // Tiny beats of laughter fan out from the cheeks near the apex.
+  const peak=sin(PI*u)**3
+  const rays=min(3,score-1)
+  pen.save()
+  pen.lineCap='round'
+  pen.globalAlpha=peak
+  for(const side of [-1,1]){
+   for(let k=0;k<rays;k++){
+    const angle=-.36+(k-(rays-1)/2)*.56
+    const r=unit*(47+7*peak),size=unit*(5+level*10+salute*6)*peak
+    const dx=side*cos(angle),dy=sin(angle)
+    pen.strokeStyle=['#ffe135','#fc8cad',tone][k]
+    pen.lineWidth=unit*(2.6+level*2)
+    pen.beginPath();pen.moveTo(cx+dx*r,cy+dy*r)
+    pen.lineTo(cx+dx*(r+size),cy+dy*(r+size));pen.stroke()
+   }
+  }
+  pen.restore()
+ }
+ function confetti(t,cx,cy,w){
+  const age=(t-party.start)/880
+  if(age>=1){party=null;return}
+  pen.save()
+  pen.beginPath();pen.rect(0,roof+scoreRoom,W,available-scoreRoom);pen.clip()
+  const colors=['#fc8cad',tone,'#ffdf36','#fff0cc']
+  for(let i=0;i<2;i++){
+   const tip=party.tips[i]
+   const height=min(tip.y-roof-scoreRoom-5,219*unit)
+   for(let k=0;k<16;k++){
+    const f=clamp((age-k%3*.045)*1.12,0,1)
+    const h=height*(.33+.66*((k*7+i*3)%16)/15)
+    const px=tip.x+(i?1:-1)*unit*(k*15-133)*f
+    const py=tip.y-4*f*(h*(1-f)-height*.12*f)
+    if(hypot(px-cx,py-cy)<.51*w||!f||f>=1)continue
+    pen.save()
+    pen.translate(px,py);pen.rotate(k+(i?1:-1)*f*(6+k%6))
+    const scale=unit*(.8+.16*(k%4))
+    pen.scale(scale,scale)
+    pen.fillStyle=colors[(k+i)%4];pen.globalAlpha=1-ease((f-.6)/.4)
+    if(k%3===0){
+     pen.beginPath();pen.moveTo(0,-5);pen.lineTo(4,3);pen.lineTo(-4,3);pen.fill()
+    }else pen.fillRect(-1.7,-4,3.4,8)
+    pen.restore()
+   }
+  }
+  pen.restore()
  }
  function celebrate(elapsed){
   if(!bursts)return
@@ -8950,7 +9075,7 @@ canvas.catchEye=(p,onDone)=>{
   const after=age-mark-second
   if(after>668){cancel();return}
   if(after>332)zone.classList.add('ending')
-  if(previous<drop+press&&age>=drop+press)countBounce()
+  if(previous<drop+press&&age>=drop+press)countBounce(t)
   const before=age<drop,first=age>=drop&&age<drop+press
   const again=age>=mark&&after<=0
   const f=drop?ease(age/drop):1,s=side
@@ -8965,6 +9090,8 @@ canvas.catchEye=(p,onDone)=>{
   const sag=api.sag+slack*14*unit+compression*(39+17*power+10*strain)*unit
   const contact=y+sag+ring+recoil
   const home=ease(after/606)
+  const spin=party?clamp((t-party.start)/560,0,1):0
+  const salute=sin(PI*spin)**2
   let cx=x,cy=y+api.sag,w=diameter,turn=0,squash=1
   if(before){
    cx=mix(p.pose.x,x,f)
@@ -8981,8 +9108,8 @@ canvas.catchEye=(p,onDone)=>{
    const loft=4*u*(1-u)
    cy-=.483*w+air*loft
    cx+=s*(16+16*power)*sin(2*PI*u)*loft
-   turn=s*(15+6*power)*sin(PI*2*u)*loft
-   squash=1+.115*sin(3*PI*u)
+   turn=s*((15+6*power+12*level)*sin(PI*2*u)+10*salute*sin(6*PI*spin))*loft
+   squash=1+(.115+.055*level)*sin(3*PI*u)+.085*salute*sin(6*PI*spin)
   }else{
    const hop=clamp(after/460,0,1),pop=sin(PI*hop)
    cx=mix(x,p.cx,home)-s*16*pop
@@ -8990,7 +9117,8 @@ canvas.catchEye=(p,onDone)=>{
    w=mix(w,p.w,ease((after-66)/515))*(1+.035*sin(PI*clamp((after-395)/190,0,1)))
    turn=-s*pop*11;squash=1+.06*pop-.05*sin(PI*clamp((after-425)/160,0,1))
   }
-  const expression=heldAt&&t-heldAt>260?'look':before?'watch':compression>.37?'squash':u>.24&&u<.74||after>0&&after<465?'joy':'look'
+  const laugh=u>.24-.14*level&&u<.74+.15*level
+  const expression=heldAt&&t-heldAt>260?'look':before?'watch':compression>.37?'squash':laugh||after>0&&after<465?'joy':'look'
   lastPose={x:cx,y:cy,w,r:turn}
   if(el.dataset.bounce!==expression)el.dataset.bounce=expression
   el.style.transform='translate('+(cx-p.cx)+'px,'+(cy-p.cy)+'px) rotate('+turn+'deg) scale('+w/p.w/Math.sqrt(squash)+','+w/p.w*squash+')'
@@ -9004,10 +9132,10 @@ canvas.catchEye=(p,onDone)=>{
    const n=ends[i],a=initial.ends[i],side=i?1:-1
    const reach=min(span+unit*(10+9*power-14*compression+8*yank+19*cheer-15*slack+20*braced),x-14,W-x-14)
    n.x=mix(a.x,x+side*reach,f)
-   n.y=mix(a.y,y+unit*(7*compression-5*yank-17*cheer),f)
-   n.size=mix(a.size,(i?17:20)*(1+.09*compression),f)
+   n.y=mix(a.y,y+unit*(7*compression-5*yank-17*cheer-36*salute),f)
+   n.size=mix(a.size,(i?17:20)*(1+.09*compression+.24*salute),f)
    const angle=atan2(contact-n.y,x-n.x)-half
-   n.r=lean(a.r,angle,f)+side*(.14*yank+.44*cheer)
+   n.r=lean(a.r,angle,f)+side*(.14*yank+.44*cheer+tau*ease(spin))
    if(after>141){
     // Clear the widening face before the tips take their usual route home.
     const v=ease((after-141-i*45)/405)
@@ -9023,6 +9151,8 @@ canvas.catchEye=(p,onDone)=>{
   const controlY=2*contact-(ends[0].y+ends[1].y)*.5
   drawLine(mix(initial.cx,x,f),mix(initial.cy,controlY,f),(1-ease((after-55)/190))*(1-.62*slack),1.55+1.15*compression+.45*power+.72*braced)
   if(elapsed>=0)celebrate(elapsed)
+  if(after<=0&&u>0&&u<1&&score>=2)delight(cx,cy,u,salute)
+  if(party)confetti(t,cx,cy,w)
   raf=requestAnimationFrame(play)
  }
  return api
