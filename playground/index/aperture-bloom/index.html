@@ -2142,6 +2142,11 @@ dialog#fileOptions{
 .planet[data-bounce=look] .rosy{opacity:var(--delight,0)}
 .planet[data-bounce=joy] .smile{opacity:0}
 .planet[data-bounce=joy] .rally-grin{opacity:1;transform:none}
+.planet[data-bounce=sigh] .lid{transform:translateY(23px) scale(1.03,.78);transition:transform .19s}
+.planet[data-bounce=sigh] :is(.rosy,.smile,.laugh){opacity:0}
+.planet[data-bounce=sigh] .rally-grin{opacity:1;transform:none}
+.planet[data-bounce=again] .lid{transform:scale(1.09);transition:transform .15s}
+.planet[data-bounce=again] :is(.smile,.rosy){opacity:1}
 .planet[data-bounce=joy] .laugh{transform-origin:300px 272px;transform:translateY(calc(-37px * var(--delight,0))) scaleX(calc(1 + .28 * var(--delight,0)))}
 /* The live touch area stops short of navigation and captions. */
 .rally-zone{position:fixed;left:0;right:0;z-index:8;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;transition:opacity .26s}
@@ -2169,6 +2174,13 @@ dialog.game-story .rally-zone{position:absolute}
 .rally-zone[data-ready] .rally-call:before{transform:translateX(-4px) rotate(-24deg)}
 .rally-zone[data-ready] .rally-call:after{transform:translateX(4px) rotate(204deg)}
 .rally-zone.ending{opacity:0;pointer-events:none}
+.rally-zone[data-result=miss] .rally-call{color:#b4aac9}
+.rally-zone .rally-again:not([hidden]){position:absolute;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:12px;height:44px;padding:0 14px;white-space:nowrap;background:none;color:#ffe135;border:0;font:600 16px/1.2 Arial,sans-serif;letter-spacing:-.04em;touch-action:none;cursor:pointer;animation:rally-in .28s ease-out both}
+.rally-again:before,.rally-again:after{content:"";width:8px;height:9px;clip-path:polygon(0 0,100% 50%,0 100%);background:#85ced1;animation:rally-hint 1.08s ease-in-out 2}
+.rally-again:after{rotate:180deg}
+@media(max-height:400px){.rally-zone .rally-again:not([hidden]){height:36px;font-size:14px}}
+@keyframes rally-hint{0%,65%,100%{transform:none}30%{transform:translateX(5px) scale(1.18)}}
+@keyframes rally-in{from{opacity:0;transform:translate(-50%,6px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(max-height:460px){.rally-call,.rally-best{top:0;font-size:12px;min-height:21px}}
 </style><script>window.pocketPulse=ms=>{if(navigator.vibrate&&matchMedia("(pointer:coarse) and (prefers-reduced-motion:no-preference)").matches&&!document.documentElement.classList.contains("paused"))navigator.vibrate(ms)}</script><style>/* Live studies. The visual always sits behind the masthead and the copy. */
 dialog.case-view:is([data-study=signal-study],[data-study=hollow-breath]) .visual{
@@ -6484,6 +6496,16 @@ function resetConsole(){
     if(silent||document.hidden||ac?.state!=='running')return
     try{
      const take=ready?.n===n&&ready.win===win?ready:guide.jumpSong(n,win)
+     return playTake(take)
+    }catch{ready=null}
+   }
+   function sigh(){
+    if(!silent&&!document.hidden&&ac?.state==='running'){
+     try{return playTake(guide.missSong(true))}catch{ready=null}
+    }
+    return guide.missSong(false)
+   }
+   function playTake(take){
      hush()
      const source=ac.createBufferSource(),gain=ac.createGain()
      source.buffer=take.sound
@@ -6495,9 +6517,8 @@ function resetConsole(){
      source.start()
      playing={source,gain}
      return {beats:take.beats,answers:take.answers}
-    }catch{ready=null}
    }
-   return {prepare,sing,hush,toggle,get muted(){return silent}}
+   return {prepare,sing,sigh,hush,toggle,get muted(){return silent}}
   }
   return {first,sync,mount,change,enter,saved:()=>durable,performanceFor,keep,audio,stroke:line,
    hasLine:()=>!!record,muted,rallyVoice}
@@ -7681,11 +7702,30 @@ function resetConsole(){
    const open=.54+.42*(1-1/count)
    if(!win)hum(0,.39,[[0,pitch*.78],[.058,pitch]],level,open*.72)
    else hum(0,length,notesAt(beats,0),level*1.15,.8,true)
+   return mixTrio(length,pcm,beats,answers,notesAt,win)
+  }
+  function missSong(audible){
+   // A shared sigh, then a tiny, late squeak from the more hopeful tip.
+   const length=1.12,beats=[0,.206,.408,.713]
+   const answers=[beats,[...beats,.956]]
+   if(!audible)return {beats,answers}
+   const parts=[[392,329.63,246.94,220],[196,164.81,146.83,130.81],[493.88,392,369.99,329.63,440]]
+   const notesAt=(times,part)=>times.map((at,i)=>[at,parts[part][i]])
+   const {hum,pcm}=voiceBuffer(length,31)
+   hum(0,.987,notesAt(beats,0),.118,.52,true)
+   const take=mixTrio(length,pcm,beats,answers,notesAt,true)
+   for(let ch=0;ch<2;ch++){
+    const line=take.sound.getChannelData(ch)
+    for(let i=0;i<line.length;i++)line[i]*=.94-.24*i/line.length
+   }
+   return take
+  }
+  function mixTrio(length,pcm,beats,answers,notesAt,sustained){
    // One stereo buffer keeps all three voices sample-synchronous, even
    // on a slow frame. Both answers remain audible on a mono phone.
    const frames=Math.ceil(length*rate)
-   const low=trianglePart(false,notesAt(answers[0],1),frames,win)
-   const highPart=trianglePart(true,notesAt(answers[1],2),frames,win)
+   const low=trianglePart(false,notesAt(answers[0],1),frames,sustained)
+   const highPart=trianglePart(true,notesAt(answers[1],2),frames,sustained)
    const sound=ac.createBuffer(2,frames,rate)
    const l=sound.getChannelData(0),r=sound.getChannelData(1)
    for(let i=0;i<frames;i++){
@@ -7847,7 +7887,7 @@ function resetConsole(){
    else{wake();if(still)playStill()}
   }
   function close(){stop();cache=null;melody=null;still=false}
-  return {arm,scene,play,stop,close,wake,hop,souvenir,recollection,muteChoice,jumpSong,get muted(){return muted}}
+  return {arm,scene,play,stop,close,wake,hop,souvenir,recollection,muteChoice,jumpSong,missSong,get muted(){return muted}}
  }
 
 
@@ -8568,7 +8608,7 @@ function resetConsole(){
    else save.firstChild.textContent='Try again '
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&live&&!viewer.open)printed.reset()})
-  return {muteChoice:voice.muteChoice,recollection:voice.recollection,jumpSong:voice.jumpSong,availability,reveal,close,clean:page.clean,saved:printed.reward,stopTicket:printed.reset,get open(){return viewer.open||story.active}}
+  return {muteChoice:voice.muteChoice,recollection:voice.recollection,jumpSong:voice.jumpSong,missSong:voice.missSong,availability,reveal,close,clean:page.clean,saved:printed.reward,stopTicket:printed.reset,get open(){return viewer.open||story.active}}
  }
  const guide=createLineTour()
  // Move the singing button itself into the action after the final note.
@@ -8902,6 +8942,8 @@ canvas.catchEye=(p,onDone,voice)=>{
  let zone,label,queued=null,grip=null,score=0,lastPose
  let strain=0,braced=0,heldAt=0,slack=0,bursts=null
  let best,target,badge,grin,level=0,party=null,singing=null
+ let miss=null,replay,curve
+ const grace=332,inviteAt=1140,leaveAt=3410
  const pulses=[0,0]
  // Keep a clear row for the score and best above the highest toss.
  const scoreRoom=W>innerHeight?0:29
@@ -8923,6 +8965,7 @@ canvas.catchEye=(p,onDone,voice)=>{
   return {x:x+s*span,y:y+s*5*sin(t*.005),size:i?17:20,r:s*half}
  }
  function drawLine(cx,cy,opacity,stroke){
+  curve={cx,cy}
   const [a,b]=ends
   pen.clearRect(0,0,W,innerHeight)
   pen.save()
@@ -8990,6 +9033,18 @@ canvas.catchEye=(p,onDone,voice)=>{
   zone.innerHTML='<div class="rally-core"></div><span class="rally-call">Tap to bounce</span><span class="rally-best"></span>'
   label=zone.querySelector('.rally-call')
   badge=zone.lastElementChild
+  replay=document.createElement('button')
+  replay.type='button';replay.className='rally-again'
+  replay.textContent='Play again'
+  replay.style.top=min(available-36,available*.57+14*unit)+'px'
+  replay.hidden=true
+  replay.addEventListener('click',()=>{
+   // Keyboard and mouse activation. A touch is already handled on down.
+   if(!miss||done)return
+   queued={down:false,x:W*.5,y,startX:W*.5,startY:y,precision:0}
+   retry(now());prepareNote()
+  })
+  zone.append(replay)
   target=best=rallyMemory.read()
   if(best)badge.textContent='Best ×'+best
   installSpeaker()
@@ -9007,6 +9062,7 @@ canvas.catchEye=(p,onDone,voice)=>{
    queued={id:e.pointerId,down:true,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,
     precision:sin(position*PI)**2}
    zone.setPointerCapture(e.pointerId)
+   if(miss){retry(time);return}
    zone.dataset.ready=''
    label.textContent='×'+max(1,score)
    zone.classList.add('counting')
@@ -9049,7 +9105,7 @@ canvas.catchEye=(p,onDone,voice)=>{
   // during the little exit hop starts at the current, still visible pose.
   if(late){
    p.pose=lastPose
-   snapshot(-api.sag*2)
+   initial={ends:ends.map(n=>({...n})),...curve}
   }
   at=t;previous=0;drop=late?178:0;press=202
   heldAt=0;originX=x;targetX=x
@@ -9151,7 +9207,7 @@ canvas.catchEye=(p,onDone,voice)=>{
   const time=(t-singing.start)/1000
   const notes=singing.answers[i]
   for(let j=0;j<notes.length;j++){
-   const age=time-notes[j],len=min(i ? .185 : .21,(notes[j+1]??1)-notes[j])
+   const age=time-notes[j],len=min(i ? .185 : .21,(notes[j+1]??Infinity)-notes[j])
    if(age>=0&&age<len)return sin(PI*age/len)**2
   }
   return 0
@@ -9237,6 +9293,106 @@ canvas.catchEye=(p,onDone,voice)=>{
   }
   pen.restore()
  }
+ function pose(cx,cy,w,turn,squash,expression,dx,dy){
+  lastPose={x:cx,y:cy,w,r:turn,squash}
+  if(el.dataset.bounce!==expression)el.dataset.bounce=expression
+  el.style.transform='translate('+(cx-p.cx)+'px,'+(cy-p.cy)+'px) rotate('+turn+'deg) scale('+w/p.w/Math.sqrt(squash)+','+w/p.w*squash+')'
+  pupil.setAttribute('transform','translate('+dx+' '+dy+')')
+ }
+ function missCatch(t){
+  const song=voice.sigh()
+  miss={start:t,...song}
+  singing=miss;party=bursts=null
+  zone.dataset.result='miss'
+  delete zone.dataset.record
+  badge.textContent='Best ×'+best
+  label.textContent='×'+score
+  zone.classList.add('counting')
+  grin.innerHTML='<path fill="#171424" stroke="#171424" stroke-width="15" stroke-linejoin="round"/>'+
+   '<path fill="#7fdaef" stroke="#171424" stroke-width="6" d="M0 -31Q-26 0 -22 12C-18 40 22 39 22 10Q22 0 0 -31Z"/>'
+ }
+ function retry(t){
+  // Reuse the live finger and the current shape of the string, but a
+  // retry must never extend the previous run or inherit its fanfare.
+  voice.hush()
+  miss=singing=party=bursts=null
+  score=level=braced=strain=0
+  target=best=max(best,rallyMemory.read())
+  delete zone.dataset.result;delete zone.dataset.record;delete zone.dataset.bounces
+  zone.classList.remove('counting','ending')
+  badge.textContent='Best ×'+best
+  label.textContent='Tap to bounce';replay.hidden=true
+  grin.replaceChildren();el.style.removeProperty('--delight')
+  x=lastPose.x
+  y=baseY=roof+available*.62
+  queued.precision=.42
+  catchAgain(t,true)
+  window.pocketPulse(9)
+ }
+ function finishRally(t,after){
+  // Keep the original late-save window. No note or reset until it expires.
+  if(!miss&&after>=grace)missCatch(t)
+  const age=miss?t-miss.start:0
+  if(age>leaveAt+640){cancel();return}
+  const asking=age-inviteAt
+  if(asking>=0&&zone.dataset.result==='miss'){
+   zone.dataset.result='again';replay.hidden=false
+   smile()
+  }
+  if(age>=leaveAt)zone.classList.add('ending')
+  const home=ease((age-leaveAt)/604)
+  const settle=ease(age/495)
+  const slump=ease(age/322)*(1-ease((age-866)/361))
+  const beat=(when,duration)=>sin(PI*clamp((age-when)/duration,0,1))**2
+  const peek=beat(953,228)
+  const wobble=miss?miss.beats.reduce((v,a)=>v+beat(a*1000,177),0):0
+  const nudge=beat(inviteAt+70,485)+beat(inviteAt+1150,522)
+  const bounce=beat(inviteAt+220,550)+beat(inviteAt+1300,560)
+  const hop=sin(PI*clamp(after/grace,0,1))
+  const center=mix(x,W*.5,settle)
+  const bed=mix(y,roof+available*.57,settle)
+  const slack=mix(api.sag,unit*9,settle)+unit*(21*slump+4*wobble+5*nudge-8*bounce)
+  const contact=bed+slack
+  const reach=mix(min(span+unit*(10+9*power),x-14,W-x-14),unit*(95-24*slump+18*nudge),settle)
+  for(let i=0;i<2;i++){
+   const n=ends[i],side=i?1:-1
+   const pulse=pulses[i]=reply(i,t)
+   const chirp=i?peek:0
+   const lift=beat(inviteAt+i*125,376)+beat(inviteAt+1070+(1-i)*123,391)
+   n.x=center+side*reach
+   n.y=bed+unit*(slump*(11+4*i)+4*wobble-13*chirp-16*lift)
+   n.r=side*(half-.88*slump+.45*lift+.66*chirp-.16*wobble)
+   n.size=(i?17:20)*(1-.12*slump+.16*lift+.18*pulse)
+   if(home>0){
+    const dest=inCase?homes[i]:{x:clamp(p.cx+side*p.w*.422,16,W-16),
+     y:max(roof+9,p.cy-p.w*.306),size:i?14:17,r:side*.97}
+    const f=ease((age-leaveAt-68-i*43)/443)
+    n.x=mix(n.x,dest.x,f);n.y=mix(n.y,dest.y,f)
+    n.size=mix(n.size,dest.size,f);n.r=lean(n.r,dest.r,f)
+   }
+  }
+  let expression='look'
+  if(miss&&asking<0){
+   expression='sigh'
+   const lip=351+144*wobble
+   grin.firstElementChild.setAttribute('d','M231 439Q300 350 369 439Q300 '+lip+' 231 439Z')
+   const tear=grin.lastElementChild
+   const drop=ease((age-320)/532),size=ease((age-130)/225)*(1-ease((age-710)/190))
+   tear.setAttribute('transform','translate('+(216-drop*34)+' '+(343+drop*123)+') scale('+size+')')
+  }else if(asking>=0&&home<.77)expression=bounce>.73?'joy':'again'
+  const squash=1-.137*slump+.048*wobble+.056*hop-.092*nudge+.07*bounce
+  const up=min(unit*(12*hop+31*bounce+5*peek),max(0,contact-roof-diameter*squash-3))
+  const cy=contact-.483*diameter*squash-up
+  const curl=sin(PI*home)
+  const turn=-9*slump+3*wobble-6*peek+side*(6*bounce+8*curl)
+  const look=slump*(-18+10*sin(age*.009))+peek*41+25*nudge*sin(asking*.017)
+  pose(mix(center,p.cx,home),mix(cy,p.cy,home)-curl*24*unit,
+   mix(diameter,p.w,ease((age-leaveAt-65)/500)),turn,squash,expression,look,28*slump-12*nudge)
+  drawLine(center,2*contact-(ends[0].y+ends[1].y)/2,
+   (1-ease((age-leaveAt)/238))*(1-.32*slump),1.55+.45*power+.59*nudge)
+  drawReplies()
+  raf=requestAnimationFrame(play)
+ }
  function lift(){
   if(done)return
   if(ends.length!==2||!inCase&&(nodes!==ends||phase!=='active')){cancel();return}
@@ -9264,23 +9420,20 @@ canvas.catchEye=(p,onDone,voice)=>{
   const age=max(0,t-at)
   if(grip)aimReturn(t,age,step)
   const after=age-mark-second
-  if(after>668){cancel();return}
-  if(after>332)zone.classList.add('ending')
+  if(after>0){if(score)finishRally(t,after);else cancel();return}
   if(previous<drop+press&&age>=drop+press)countBounce(t)
   const before=age<drop,first=age>=drop&&age<drop+press
-  const again=age>=mark&&after<=0
+  const again=age>=mark
   const f=drop?ease(age/drop):1,s=side
   const u=clamp((age-drop-press)/flight,0,1)
   if(u>0)x=mix(originX,targetX,ease(u))
   const compression=first?sin(PI*(age-drop)/press):again?.44*sin(PI*(age-mark)/second):0
   const elapsed=age-drop-press
   const ring=elapsed>0&&u<1?-(12+8*power)*exp(-elapsed/116)*sin(elapsed*.043)*(1-ease((u-.70)/.3)):0
-  const recoil=after>0?-10*exp(-after/140)*sin(after*.042):0
   braced+=((queued||grip?1:0)-braced)*(1-exp(-step/56))
   slack=(1-braced)*sin(PI*u)**.68
   const sag=api.sag+slack*14*unit+compression*(39+17*power+10*strain)*unit
-  const contact=y+sag+ring+recoil
-  const home=ease(after/606)
+  const contact=y+sag+ring
   const spin=party?clamp((t-party.start)/560,0,1):0
   const salute=sin(PI*spin)**2
   let cx=x,cy=y+api.sag,w=diameter,turn=0,squash=1
@@ -9290,60 +9443,40 @@ canvas.catchEye=(p,onDone,voice)=>{
    const start=p.pose.y,end=y+api.sag-.483*diameter
    const arc=max(10,48*unit-(end-start)*.22)
    cy=mix(start,end,age/drop)-arc*4*(age/drop)*(1-age/drop)
-   turn=p.pose.r*(1-f);squash=1+.06*sin(PI*f)
+   turn=p.pose.r*(1-f);squash=mix(p.pose.squash||1,1,f)+.06*sin(PI*f)
   }else if(first||again){
    // Both silhouettes share the same bottom pixel throughout compression.
    squash=1-(.23+.066*power)*compression
    cy=contact-.483*w*squash
-  }else if(after<=0){
+  }else{
    const loft=4*u*(1-u)
    cy-=.483*w+air*loft
    cx+=s*(16+16*power)*sin(2*PI*u)*loft
    turn=s*((15+6*power+12*level)*sin(PI*2*u)+10*salute*sin(6*PI*spin))*loft
    squash=1+(.115+.055*level)*sin(3*PI*u)+.085*salute*sin(6*PI*spin)
-  }else{
-   const hop=clamp(after/460,0,1),pop=sin(PI*hop)
-   cx=mix(x,p.cx,home)-s*16*pop
-   cy=mix(y+api.sag-.483*w,p.cy,home)-pop*min(air*.57,70)
-   w=mix(w,p.w,ease((after-66)/515))*(1+.035*sin(PI*clamp((after-395)/190,0,1)))
-   turn=-s*pop*11;squash=1+.06*pop-.05*sin(PI*clamp((after-425)/160,0,1))
   }
   const laugh=u>(singing ? .045 : .24-.14*level)&&u<(party ? .89 : .74+.15*level)
-  const expression=heldAt&&t-heldAt>260?'look':before?'watch':compression>.37?'squash':laugh||after>0&&after<465?'joy':'look'
-  lastPose={x:cx,y:cy,w,r:turn}
-  if(el.dataset.bounce!==expression)el.dataset.bounce=expression
-  el.style.transform='translate('+(cx-p.cx)+'px,'+(cy-p.cy)+'px) rotate('+turn+'deg) scale('+w/p.w/Math.sqrt(squash)+','+w/p.w*squash+')'
+  const expression=heldAt&&t-heldAt>260?'look':before?'watch':compression>.37?'squash':laugh?'joy':'look'
   const look=heldAt&&grip?grip.x-x:before?0:sin(PI*u*2)*span
-  pupil.setAttribute('transform','translate('+clamp((x+look-cx)*.48,-31,31)+' '+(before?34:24-9*compression)+')')
+  pose(cx,cy,w,turn,squash,expression,clamp((x+look-cx)*.48,-31,31),before?34:24-9*compression)
   if(previous<drop+press*.37&&age>=drop+press*.37)window.pocketPulse(11+Math.round(power*9))
   previous=age
-  const cheer=after<0?0:sin(PI*clamp(after/358,0,1))
   const yank=elapsed>0?sin(PI*clamp(elapsed/190,0,1)):0
   for(let i=0;i<2;i++){
    const n=ends[i],a=initial.ends[i],side=i?1:-1
    const pulse=pulses[i]=reply(i,t)
-   const reach=min(span+unit*(10+9*power-14*compression+8*yank+19*cheer-15*slack+20*braced),x-14,W-x-14)
+   const reach=min(span+unit*(10+9*power-14*compression+8*yank-15*slack+20*braced),x-14,W-x-14)
    n.x=mix(a.x,x+side*reach,f)
-   n.y=mix(a.y,y+unit*(7*compression-5*yank-17*cheer-36*salute-(i?13:8)*pulse),f)
+   n.y=mix(a.y,y+unit*(7*compression-5*yank-36*salute-(i?13:8)*pulse),f)
    n.size=mix(a.size,(i?17:20)*(1+.09*compression+.24*salute+.18*pulse),f)
    const angle=atan2(contact-n.y,x-n.x)-half
-   n.r=lean(a.r,angle,f)+side*(.14*yank+.44*cheer+tau*ease(spin)+.27*pulse)
-   if(after>141){
-    // Clear the widening face before the tips take their usual route home.
-    const v=ease((after-141-i*45)/405)
-    const dest=inCase?homes[i]:{
-     x:clamp(p.cx+side*p.w*.422,16,W-16),y:max(roof+9,p.cy-p.w*.306),
-     size:i?14:17,r:side*.97
-    }
-    n.x=mix(n.x,dest.x,v);n.y=mix(n.y,dest.y,v)
-    n.size=mix(n.size,dest.size,v);n.r=lean(n.r,dest.r,v)
-   }
+   n.r=lean(a.r,angle,f)+side*(.14*yank+tau*ease(spin)+.27*pulse)
   }
   // The centre of a quadratic Bézier is halfway from its chord to its control.
   const controlY=2*contact-(ends[0].y+ends[1].y)*.5
-  drawLine(mix(initial.cx,x,f),mix(initial.cy,controlY,f),(1-ease((after-55)/190))*(1-.62*slack),1.55+1.15*compression+.45*power+.72*braced)
+  drawLine(mix(initial.cx,x,f),mix(initial.cy,controlY,f),1-.62*slack,1.55+1.15*compression+.45*power+.72*braced)
   if(elapsed>=0)celebrate(elapsed)
-  if(after<=0&&u>0&&u<1&&score>=2)delight(cx,cy,u,salute)
+  if(u>0&&u<1&&score>=2)delight(cx,cy,u,salute)
   if(party)confetti(t,cx,cy,w)
   drawReplies()
   raf=requestAnimationFrame(play)
