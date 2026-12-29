@@ -2126,6 +2126,17 @@ dialog#fileOptions{
  #feature .kind{white-space:nowrap}
  #fileOptions .file-actions button:after,#afShare:after{display:none}
 }
+.catch-thread{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3}
+.game-story.catching .case-tip{visibility:hidden}
+.game-story.catching .case-shade,#feature .stage:has(.planet[data-bounce])::after{opacity:.28;transition:opacity .2s}
+.planet[data-bounce] .body{animation:none!important}
+.planet[data-bounce] .lid{opacity:1;transform:none;transition:none}
+.planet[data-bounce] .laugh{opacity:0}
+.planet[data-bounce] .pupil{transition:transform 75ms linear}
+.planet[data-bounce=watch] .lid{transform:scale(1.08)}
+.planet[data-bounce=squash] .lid,.planet[data-bounce=joy] .lid{opacity:0;transform:scaleY(.035)}
+.planet[data-bounce=squash] .laugh,.planet[data-bounce=joy] :is(.laugh,.rosy,.smile){opacity:1}
+.planet[data-bounce] :is(.smile,.rosy){transition:opacity 95ms ease}
 </style><script>window.pocketPulse=ms=>{if(navigator.vibrate&&matchMedia("(pointer:coarse) and (prefers-reduced-motion:no-preference)").matches&&!document.documentElement.classList.contains("paused"))navigator.vibrate(ms)}</script><style>/* Live studies. The visual always sits behind the masthead and the copy. */
 dialog.case-view:is([data-study=signal-study],[data-study=hollow-breath]) .visual{
  height:100dvh;min-height:0;pointer-events:auto;touch-action:pan-y pinch-zoom
@@ -4432,12 +4443,12 @@ function pocketNavigation(){
 pocketNavigation()
 // Keep a quick tap available to open the project. A hold becomes a game.
 ;(()=>{
- let palm=null,frame=0,returning
+ let palm=null,frame=0,board=null
  const clear=()=>{
   cancelAnimationFrame(frame)
   document.documentElement.removeAttribute('data-peeking')
   if(palm){palm.el.style.removeProperty('transform');palm=null}
-  returning?.cancel();returning=null
+  board?.cancel();board=null
  }
  function follow(now){
   const p=palm
@@ -4446,6 +4457,9 @@ pocketNavigation()
   if(age>=145||p.started){
    if(!p.started){
     p.started=true;eyePress=null;p.epoch=now
+    const home=p.el.getBoundingClientRect()
+    p.cx=home.left+home.width/2;p.cy=home.top+home.height/2;p.w=home.width
+    board=$('#duet').catchEye(p,queueGaze)
     if(!p.inCase){
      document.documentElement.setAttribute('data-peeking','')
      $('#feature').setAttribute('data-peeked','')
@@ -4455,10 +4469,12 @@ pocketNavigation()
    const duck=smooth(t/260),peek=smooth((t-310)/250)
    if(peek>.45&&!p.look){window.pocketPulse(9);p.look=true}
    const side=p.side
+   board.follow(t)
    const x=Math.max(42,Math.min(innerWidth-42,p.x+peek*side*(31+6*Math.sin(t*.007))))
-   const y=Math.max(91,p.y+p.up*peek*(86+5*Math.cos(t*.008)))
+   const y=p.y*(1-peek)+peek*board.peekY(p.y-86-5*Math.cos(t*.008))
    p.mx+=(x-p.mx)*.34;p.my+=(y-p.my)*.34
    const size=1+duck*((39+42*peek)/p.w-1)
+   p.pose={x:p.cx+duck*(p.mx-p.cx),y:p.cy+duck*(p.my-p.cy),w:p.w*size,r:side*peek*11}
    p.el.style.transform='translate('+duck*(p.mx-p.cx)+'px,'+duck*(p.my-p.cy)+'px) rotate('+side*peek*11+'deg) scale('+size+')'
    gaze(p.el,p.el.querySelector('.pupil'),{x:p.x,y:p.y})
   }
@@ -4466,14 +4482,15 @@ pocketNavigation()
  }
  document.addEventListener('pointerdown',e=>{
   if(e.pointerType!=='touch'||quiet())return
-  if(!e.isPrimary){clear();return}
+  if(board||palm)clear()
+  if(!e.isPrimary)return
   const el=e.target.closest('.stage .eye:not(.outgoing) .planet,.game-story .visual .planet')
   if(!el||leaving||dialog.classList.contains('travelling'))return
   if(!el.isConnected)return
   clear()
   const r=el.getBoundingClientRect(),x=e.clientX,y=e.clientY
   palm={el,id:e.pointerId,at:performance.now(),x,y,cx:r.x+r.width/2,cy:r.y+r.height/2,w:r.width,mx:x,my:y,side:x>innerWidth/2?-1:1,inCase:dialog.open}
-  palm.up=y<166?1:-1
+  palm.startX=x;palm.startY=y
   el.setPointerCapture(e.pointerId)
   frame=requestAnimationFrame(follow)
  },true)
@@ -4483,18 +4500,15 @@ pocketNavigation()
  },true)
  document.addEventListener('pointerup',e=>{
   if(palm?.id!==e.pointerId)return
-  const p=palm
   cancelAnimationFrame(frame);palm=null
   document.documentElement.removeAttribute('data-peeking')
-  if(!p.started)return
+  if(!board)return
   eyePress=null
-  const {el,side}=p,dx=(innerWidth*.5-p.cx)+side*Math.min(innerWidth*.22,94)
-  const last=el.style.transform
-  el.style.removeProperty('transform')
-  returning=el.animate([{transform:last},{transform:'translate('+dx+'px,-68px) rotate('+side*30+'deg) scale(.38)',offset:.33},{transform:'translate(0px,5px) rotate(-3deg) scale(1.04,.93)',offset:.78},{transform:'none'}],{duration:740,easing:'ease-in-out'})
-  returning.onfinish=queueGaze
+  board.lift()
  },true)
  for(const key of ['blur','resize','pointercancel','pagehide','scroll'])window.addEventListener(key,clear,{passive:true})
+ dialog.addEventListener('scroll',clear,{passive:true})
+ document.addEventListener('visibilitychange',clear)
  matchMedia('(orientation: portrait)').addEventListener('change',()=>{
   if(!quiet())requestAnimationFrame(()=> (dialog.open?visual:$('#feature .stage'))?.animate([{opacity:.52},{opacity:1}],{duration:300}))
  })
@@ -8689,6 +8703,182 @@ const hello=(()=>{
 })()
 
 // Let the project transition start at the two visible tips, even mid-flight.
+// Give the two live logo tips and the yellow SVG a common contact point.
+// Inside the project the two corner marks take over, above the modal backdrop.
+let trampoline=null
+canvas.catchEye=(p,onDone)=>{
+ const {el,inCase}=p,view=el.closest(inCase?'.visual':'#feature')
+ const limit=view.getBoundingClientRect()
+ const roof=q(inCase?'.game-story .case-bar':'#feature header').getBoundingClientRect().bottom+8
+ // The case copy has a tall transparent padding area. Stop at the first
+ // printed label, rather than the otherwise empty top of its wrapper.
+ const floor=min(innerHeight,limit.bottom,q(inCase?'.game-story #cat':'#feature .lower').getBoundingClientRect().top)-10
+ const available=max(104,floor-roof)
+ const unit=clamp(available/313,.63,1.04)
+ const diameter=80*unit
+ const W=root.clientWidth
+ const corners=inCase?all('.game-story .case-tip'):[]
+ const homes=corners.map((el,i)=>{
+  const r=el.getBoundingClientRect()
+  return {x:r.left+r.width/2,y:r.top+r.height/2,size:r.width,r:i?PI*.75:-PI*.25,alpha:1}
+ })
+ const ends=inCase?homes.map(h=>({...h})):nodes
+ const layer=inCase?document.createElement('canvas'):canvas
+ const pen=inCase?layer.getContext('2d'):ctx
+ if(inCase){
+  layer.className='catch-thread';layer.setAttribute('aria-hidden','true')
+  const d=min(2,devicePixelRatio||1)
+  layer.width=Math.round(W*d);layer.height=Math.round(innerHeight*d)
+  pen.scale(d,d);dialog.append(layer);dialog.classList.add('catching')
+ }
+ let power=0,span=0,x,y,flying=false,raf=0,done=false,initial,at,drop,press,flight,air,mark,second
+ let previous=0
+ const lean=(a,b,f)=>a+wrap(b-a)*f
+ const pupil=el.querySelector('.pupil')
+ const api={inCase,follow,tip,lift,cancel,get flying(){return flying},get sag(){return unit*(10-7*power)},
+  peekY:target=>clamp(target,roof+diameter*.46,y-diameter*.64)}
+ trampoline=api
+ function aim(){
+  // A long, deliberate pull retains tension even if the finger pauses.
+  const reach=hypot(p.x-p.startX,p.y-p.startY)
+  power=ease(reach/min(186,W*.45))
+  span=min((W-52)*.46,unit*(57+44*power))
+  x=clamp(p.x,span+24,W-span-24)
+  y=clamp(p.y-3,roof+min(available*.67,177+power*63),floor-min(available*.24,67))
+ }
+ function tip(i,t){
+  const s=i?1:-1
+  return {x:x+s*span,y:y+s*5*sin(t*.005),size:i?17:20,r:s*half}
+ }
+ function drawLine(cx,cy,opacity,stroke){
+  const [a,b]=ends
+  pen.clearRect(0,0,W,innerHeight)
+  pen.save()
+  pen.beginPath();pen.moveTo(a.x,a.y)
+  pen.quadraticCurveTo(cx,cy,b.x,b.y)
+  pen.globalAlpha=opacity;pen.strokeStyle=tone;pen.lineWidth=stroke;pen.stroke()
+  pen.restore()
+  for(const n of ends)renderNode(n,pen)
+ }
+ function follow(t){
+  if(done)return
+  aim()
+  if(!inCase)return
+  for(let i=0;i<2;i++){
+   const a=homes[i],b=tip(i,now()),f=ease((t-i*80)/350)
+   Object.assign(ends[i],{x:mix(a.x,b.x,f),y:mix(a.y,b.y,f),size:mix(a.size,b.size,f),r:lean(a.r,b.r,f)})
+  }
+  drawLine(x,y+2*api.sag,ease((t-250)/210),1.6)
+ }
+ function cancel(){
+  if(done)return
+  done=true;cancelAnimationFrame(raf)
+  if(trampoline===api)trampoline=null
+  if(inCase){layer.remove();dialog.classList.remove('catching')}
+  el.style.removeProperty('transform');delete el.dataset.bounce
+  if(!inCase&&flying&&phase==='active'&&nodes===ends)land(now())
+  onDone()
+ }
+ function lift(){
+  if(done)return
+  if(ends.length!==2||!inCase&&(nodes!==ends||phase!=='active')){cancel();return}
+  at=now();flying=true
+  const [a,b]=ends
+  const d=hypot(a.x-b.x,a.y-b.y)||1
+  const bend=inCase?-2*api.sag:strand?.bend||0
+  initial={ends:ends.map(v=>({...v})),cx:(a.x+b.x)*.5+(b.y-a.y)/d*bend,cy:(a.y+b.y)*.5+(a.x-b.x)/d*bend}
+  if(!inCase){
+   pressed=false;holdId=null;recoil=strand=null;followDelay=0
+   for(const n of ends){n.vx=n.vy=0;n.tail.length=0}
+  }
+  // Leave room above the cord for the apex, even on a rotated phone.
+  const headroom=y-roof-diameter-4
+  air=min(max(24,headroom),unit*(74+99*power))
+  drop=clamp(245+(p.pose.w-diameter)*.32,235,365)
+  press=208-38*power
+  flight=425+air*1.29
+  mark=drop+press+flight
+  second=143
+  raf=requestAnimationFrame(play)
+ }
+ function play(t){
+  if(done)return
+  if(!el.isConnected||el.closest('.outgoing')||inCase!==dialog.open||dialog.classList.contains('travelling')||
+    root.classList.contains('paused')||document.hidden||(!inCase&&blocked())||matchMedia('(prefers-reduced-motion:reduce)').matches){cancel();return}
+  const age=max(0,t-at),after=age-mark-second
+  if(after>668){cancel();return}
+  const before=age<drop,first=age>=drop&&age<drop+press
+  const again=age>=mark&&after<=0
+  const f=ease(age/drop),s=p.side
+  const u=clamp((age-drop-press)/flight,0,1)
+  const compression=first?sin(PI*(age-drop)/press):again?.44*sin(PI*(age-mark)/second):0
+  const elapsed=age-drop-press
+  const ring=elapsed>0&&u<1?-(12+8*power)*exp(-elapsed/116)*sin(elapsed*.043)*(1-ease((u-.70)/.3)):0
+  const recoil=after>0?-10*exp(-after/140)*sin(after*.042):0
+  const sag=api.sag+compression*(39+17*power)*unit
+  const contact=y+sag+ring+recoil
+  const home=ease(after/606)
+  let cx=x,cy=y+api.sag,w=diameter,turn=0,squash=1
+  if(before){
+   cx=mix(p.pose.x,x,f)
+   w=mix(p.pose.w,diameter,ease(age/(drop*.76)))
+   const start=p.pose.y,end=y+api.sag-.483*diameter
+   const arc=max(10,48*unit-(end-start)*.22)
+   cy=mix(start,end,age/drop)-arc*4*(age/drop)*(1-age/drop)
+   turn=p.pose.r*(1-f);squash=1+.06*sin(PI*f)
+  }else if(first||again){
+   // Both silhouettes share the same bottom pixel throughout compression.
+   squash=1-(.23+.066*power)*compression
+   cy=contact-.483*w*squash
+  }else if(after<=0){
+   const loft=4*u*(1-u)
+   cy-=.483*w+air*loft
+   cx+=s*(16+16*power)*sin(2*PI*u)*loft
+   turn=s*(15+6*power)*sin(PI*2*u)*loft
+   squash=1+.115*sin(3*PI*u)
+  }else{
+   const hop=clamp(after/460,0,1),pop=sin(PI*hop)
+   cx=mix(x,p.cx,home)-s*16*pop
+   cy=mix(y+api.sag-.483*w,p.cy,home)-pop*min(air*.57,70)
+   w=mix(w,p.w,ease((after-66)/515))*(1+.035*sin(PI*clamp((after-395)/190,0,1)))
+   turn=-s*pop*11;squash=1+.06*pop-.05*sin(PI*clamp((after-425)/160,0,1))
+  }
+  const expression=before?'watch':compression>.37?'squash':u>.24&&u<.74||after>0&&after<465?'joy':'look'
+  if(el.dataset.bounce!==expression)el.dataset.bounce=expression
+  el.style.transform='translate('+(cx-p.cx)+'px,'+(cy-p.cy)+'px) rotate('+turn+'deg) scale('+w/p.w/Math.sqrt(squash)+','+w/p.w*squash+')'
+  const look=before?0:sin(PI*u*2)*span
+  pupil.setAttribute('transform','translate('+clamp((x+look-cx)*.48,-31,31)+' '+(before?34:24-9*compression)+')')
+  if(previous<drop+press*.37&&age>=drop+press*.37)window.pocketPulse(11+Math.round(power*9))
+  previous=age
+  const cheer=after<0?0:sin(PI*clamp(after/358,0,1))
+  const yank=elapsed>0?sin(PI*clamp(elapsed/190,0,1)):0
+  for(let i=0;i<2;i++){
+   const n=ends[i],a=initial.ends[i],side=i?1:-1
+   const reach=min(span+unit*(10+9*power-14*compression+8*yank+19*cheer),x-14,W-x-14)
+   n.x=mix(a.x,x+side*reach,f)
+   n.y=mix(a.y,y+unit*(7*compression-5*yank-17*cheer),f)
+   n.size=mix(a.size,(i?17:20)*(1+.09*compression),f)
+   const angle=atan2(contact-n.y,x-n.x)-half
+   n.r=lean(a.r,angle,f)+side*(.14*yank+.44*cheer)
+   if(after>141){
+    // Clear the widening face before the tips take their usual route home.
+    const v=ease((after-141-i*45)/405)
+    const dest=inCase?homes[i]:{
+     x:clamp(p.cx+side*p.w*.422,16,W-16),y:max(roof+9,p.cy-p.w*.306),
+     size:i?14:17,r:side*.97
+    }
+    n.x=mix(n.x,dest.x,v);n.y=mix(n.y,dest.y,v)
+    n.size=mix(n.size,dest.size,v);n.r=lean(n.r,dest.r,v)
+   }
+  }
+  // The centre of a quadratic Bézier is halfway from its chord to its control.
+  const controlY=2*contact-(ends[0].y+ends[1].y)*.5
+  drawLine(mix(initial.cx,x,f),mix(initial.cy,controlY,f),1-ease((after-55)/190),1.55+1.15*compression+.45*power)
+  raf=requestAnimationFrame(play)
+ }
+ return api
+}
+
 canvas.dock=()=>rest();canvas.tipPositions=()=>nodes.map(({x,y,r,size})=>({x,y,r,size}))
 canvas.resumeMarker=el=>{
  if(blocked()||phase!=='rest')return
@@ -8797,6 +8987,7 @@ function clearWiggle(){
  gesture=null
 }
 function rest(remember=false){
+ if(trampoline&&!trampoline.inCase)trampoline.cancel()
  hello.reset()
  clearTimeout(waitForSplit);viaLogo=false;exitPoint=null
  parked=remember===true&&demoAt===null&&!touch?{...pointer}:null
@@ -8970,7 +9161,7 @@ function press(t){
 function release(t){
  if(!pressed)return
  pressed=false;holdId=null
- if(strand&&!hover)breakThread(t)
+ if(strand&&!hover&&!trampoline)breakThread(t)
  strand=null
  if(t-pressAt<280&&!moved&&!hover)spin*=-1
  if(touch)lifted=t
@@ -9073,11 +9264,12 @@ function target(i,t,pursuit){
  size=marker.size
  x=marker.x;y=i?marker.below:marker.above;r=i?PI:0
  }else if(state==='thread'&&touch){
+  if(trampoline&&!trampoline.inCase)return trampoline.tip(i,t)
   const sway=sin((t-pressAt)*.005),slip=min(24,hypot(lag.x-px,lag.y-py)*.31)
   const side=px<48?1:px>width-48?-1:s
   const up=py<74?1:-1
   x=px+side*(36+5*sway+slip+(side!==s?23:0))
-  y=py+up*((root.hasAttribute('data-peeking')?12:34)+s*9*cos(t*.005)+(side!==s?20:0))
+  y=py+up*(34+s*9*cos(t*.005)+(side!==s?20:0))
   size=i?16:20;r=atan2(py-y,px-x)-half
  }else if(state==='thread'){
  // The original Thread pose: M stays near the hand while V trails the gesture.
@@ -9121,7 +9313,8 @@ function target(i,t,pursuit){
  }
  return {x:clamp(x,10,width-10),y:clamp(y,10,height-10),r,size}
 }
-function renderNode(n){
+function renderNode(n,pen=ctx){
+ const ctx=pen
  ctx.save();ctx.globalAlpha=n.alpha;ctx.translate(n.x,n.y);ctx.rotate(n.r)
  const shape=n.shape||0,x=n.size/2,y=n.size*mix(18/35,22.5/36,shape)
  ctx.fillStyle=tone;ctx.shadowColor='rgba(0,0,0,.47)';ctx.shadowBlur=5*(1-shape)
@@ -9161,7 +9354,7 @@ function thread(t,dt){
  const stretch=ease((d/scale-105)/175)
  const limit=min(.85*d,(68-38*stretch)*scale)
  const drag=inertia*1.8+clamp(inertia/(10*scale),-1,1)*min(speed*80,26)*scale
- const bend=clamp(sway+drag,-limit,limit)
+ const bend=trampoline&&!trampoline.inCase?clamp(drag*.32-2*trampoline.sag,-36,13):clamp(sway+drag,-limit,limit)
  strand.bend=bend
  ctx.beginPath();ctx.moveTo(a.x,a.y)
  ctx.quadraticCurveTo(x+nx*bend,y+ny*bend,b.x,b.y)
@@ -9202,6 +9395,7 @@ function drawPointer(){
 function tick(t){
  frame=0
  if(phase==='rest'||blocked()){rest();return}
+ if(trampoline?.flying&&!trampoline.inCase)return
  const dt=clamp((t-last)*.001,.001,.041);last=t
  if(demoAt!==null&&phase!=='return'&&phase!=='split')demo(t)
  if(phase==='waiting'){
