@@ -2146,6 +2146,12 @@ dialog#fileOptions{
 /* The live touch area stops short of navigation and captions. */
 .rally-zone{position:fixed;left:0;right:0;z-index:8;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;-webkit-touch-callout:none;transition:opacity .26s}
 .rally-core{position:absolute;inset:0 6%;touch-action:none}
+.rally-zone .rally-sound{position:absolute;top:-2px;left:calc(50% - 22px);width:44px;height:40px;display:grid;place-items:center;touch-action:manipulation;padding:0;color:#a1e3e4;background:none;border:0;border-radius:50%;opacity:.92}
+.rally-sound svg{pointer-events:none;transition:transform .14s ease-out}
+.rally-sound:active svg{transform:scale(.84)}
+.rally-sound[aria-pressed=true] .cross,.rally-sound[aria-pressed=false] .waves{display:none}
+.rally-zone .rally-sound[aria-pressed=false]{color:#d3cbdc}
+@media(orientation:landscape){.rally-zone .rally-sound{top:-6px;left:auto;right:calc(max(5vw,env(safe-area-inset-right)) + 109px)}}
 dialog.game-story .rally-zone{position:absolute}
 .rally-call,.rally-best{position:absolute;display:flex;align-items:center;gap:.48em;top:4px;left:max(5vw,env(safe-area-inset-left));font:500 13px/1.1 Arial,sans-serif;letter-spacing:-.03em;color:#a1e3e4;pointer-events:none;text-shadow:0 1px 6px #060415,0 1px 12px #060415;min-height:28px;transition:color .14s}
 .rally-call.right,.rally-call:not(.right)+.rally-best{left:auto;right:max(5vw,env(safe-area-inset-right))}
@@ -4486,7 +4492,7 @@ pocketNavigation()
     p.started=true;eyePress=null;p.epoch=now
     const home=p.el.getBoundingClientRect()
     p.cx=home.left+home.width/2;p.cy=home.top+home.height/2;p.w=home.width
-    board=$('#duet').catchEye(p,()=>{board=null;queueGaze()})
+    board=$('#duet').catchEye(p,()=>{board=null;queueGaze()},story.reunion.rallyVoice())
     if(!p.inCase){
      document.documentElement.setAttribute('data-peeking','')
      $('#feature').setAttribute('data-peeked','')
@@ -6437,7 +6443,7 @@ function resetConsole(){
    change(next)
    return true
   }
-  // Called only inside an explicit play or unmute gesture in Playground.
+  // Called inside a play or unmute gesture in Playground or on the cover.
   function audio(){
    try{
     if(!ac||ac.state==='closed')ac=new AudioContext()
@@ -6445,8 +6451,56 @@ function resetConsole(){
     return ac
    }catch{return null}
   }
+  const muted=()=>guide.muteChoice()==='1'||(guide.muteChoice()==null&&!!record?.quiet)
+  const jumpPref='mpanfilov.trampoline.muted.v1'
+  let jumpChoice=null
+  function rallyVoice(){
+   if(active||track)stop()
+   try{jumpChoice??=localStorage.getItem(jumpPref)}catch{}
+   let silent=jumpChoice==null?muted():jumpChoice==='1'
+   let playing=null,ready=null
+   function hush(){
+    ready=null
+    if(!playing)return
+    const {source,gain}=playing
+    playing=null
+    const t=source.context.currentTime
+    gain.gain.setTargetAtTime(0,t,.004)
+    source.stop(t+.025)
+   }
+   function toggle(){
+    silent=!silent
+    jumpChoice=silent?'1':'0'
+    try{localStorage.setItem(jumpPref,jumpChoice)}catch{}
+    if(silent)hush()
+   }
+   function prepare(n,win){
+    // Unlock on touch release. Generate just the next syllable while
+    // the button falls, before the frame that counts the jump.
+    if(silent||!audio())return
+    try{ready={n,win,...guide.jumpSong(n,win)}}catch{ready=null}
+   }
+   function sing(n,win){
+    if(silent||document.hidden||ac?.state!=='running')return
+    try{
+     const take=ready?.n===n&&ready.win===win?ready:guide.jumpSong(n,win)
+     hush()
+     const source=ac.createBufferSource(),gain=ac.createGain()
+     source.buffer=take.sound
+     source.connect(gain).connect(ac.destination)
+     source.onended=()=>{
+      source.disconnect();gain.disconnect()
+      if(playing?.source===source)playing=null
+     }
+     source.start()
+     playing={source,gain}
+     return take.beats
+    }catch{ready=null}
+   }
+   return {prepare,sing,hush,toggle,get muted(){return silent}}
+  }
   return {first,sync,mount,change,enter,saved:()=>durable,performanceFor,keep,audio,stroke:line,
-   hasLine:()=>!!record,muted:()=>guide.muteChoice()==='1'||(guide.muteChoice()==null&&!!record?.quiet)}
+   hasLine:()=>!!record,muted,rallyVoice}
   
  }
 
@@ -7524,11 +7578,9 @@ function resetConsole(){
   function hop(ms){
    return still||!melody?null:melody.bounce(ms/1000-melody.at)
   }
-  function score(which,transfer,tune=melody){
-   const length=transfer?hit+.94:homeAt/1000+.15
+  // One vocal instrument for the drawing, ticket and trampoline.
+  function voiceBuffer(length,which){
    const sound=ac.createBuffer(1,Math.ceil(length*rate),rate),pcm=sound.getChannelData(0)
-   if(!tune)return sound
-   const {first,last,at,duration,knots}=tune
    let seed=512+which
    function noise(){
     seed=(Math.imul(seed,1664525)+1013904223)>>>0
@@ -7580,6 +7632,34 @@ function resetConsole(){
      return level*((tone+breath*.033)*pulse+onset)*contour(t,duration,.024,.092)
     })
    }
+   return {sound,pcm,hum,add,pop,rustle}
+  }
+  function jumpSong(count,win){
+   // Begin in the same pentatonic scale as the drawing. Above A5 the
+   // intervals get smaller so even a long run stays in a singable range.
+   const notes=[196,220,246.94,293.66,329.63,392,440,493.88,587.33,659.25,784,830.61,880]
+   const high=Math.max(0,count-notes.length)
+   const pitch=notes[count-1]??880*2**(.5*high/(high+10))
+   const length=win ? .748 : .39
+   const beats=win ? [0,.172,.312,.446] : [0]
+   const {hum,sound}=voiceBuffer(length,count)
+   const level=.125*(196/pitch)**.31
+   const open=.54+.42*(1-1/count)
+   if(!win)hum(0,length,[[0,pitch*.78],[.058,pitch]],level,open*.72)
+   else{
+    // The takeoff itself is the first syllable, then a quick turn and
+    // a held answer. Keep the top note gentle on a high-scoring run.
+    const steps=pitch<625?[0,4,2,7]:pitch<820?[0,-5,-2,3]:[0,-7,-3,0]
+    const phrase=beats.map((at,i)=>[at,pitch*2**(steps[i]/12)])
+    hum(0,length,phrase,level*1.15,.8,true)
+   }
+   return {sound,beats}
+  }
+  function score(which,transfer,tune=melody){
+   const length=transfer?hit+.94:homeAt/1000+.15
+   const {sound,pcm,hum,add,pop,rustle}=voiceBuffer(length,which)
+   if(!tune)return sound
+   const {first,last,at,duration,knots}=tune
    if(!transfer){
     rustle(.16,.74,.022,1600,.23)
     hum(.175,.68,[[0,first*.62],[.115,first*.97],[.29,first*1.12],[.52,first]],.023,.6)
@@ -7727,7 +7807,7 @@ function resetConsole(){
    else{wake();if(still)playStill()}
   }
   function close(){stop();cache=null;melody=null;still=false}
-  return {arm,scene,play,stop,close,wake,hop,souvenir,recollection,muteChoice,get muted(){return muted}}
+  return {arm,scene,play,stop,close,wake,hop,souvenir,recollection,muteChoice,jumpSong,get muted(){return muted}}
  }
 
 
@@ -8448,7 +8528,7 @@ function resetConsole(){
    else save.firstChild.textContent='Try again '
   }
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&live&&!viewer.open)printed.reset()})
-  return {muteChoice:voice.muteChoice,recollection:voice.recollection,availability,reveal,close,clean:page.clean,saved:printed.reward,stopTicket:printed.reset,get open(){return viewer.open||story.active}}
+  return {muteChoice:voice.muteChoice,recollection:voice.recollection,jumpSong:voice.jumpSong,availability,reveal,close,clean:page.clean,saved:printed.reward,stopTicket:printed.reset,get open(){return viewer.open||story.active}}
  }
  const guide=createLineTour()
  // Move the singing button itself into the action after the final note.
@@ -8752,7 +8832,7 @@ const rallyMemory=(()=>{
  }
  return {read,save}
 })()
-canvas.catchEye=(p,onDone)=>{
+canvas.catchEye=(p,onDone,voice)=>{
  const {el,inCase}=p,view=el.closest(inCase?'.visual':'#feature')
  const limit=view.getBoundingClientRect()
  const roof=q(inCase?'.game-story .case-bar':'#feature header').getBoundingClientRect().bottom+8
@@ -8781,7 +8861,7 @@ canvas.catchEye=(p,onDone)=>{
  let previous=0,clock=0,originX=0,targetX=0,baseY=0,side=p.side
  let zone,label,queued=null,grip=null,score=0,lastPose
  let strain=0,braced=0,heldAt=0,slack=0,bursts=null
- let best,target,badge,grin,level=0,party=null
+ let best,target,badge,grin,level=0,party=null,singing=false
  // Keep a clear row for the score and best above the highest toss.
  const scoreRoom=W>innerHeight?0:29
  const lean=(a,b,f)=>a+wrap(b-a)*f
@@ -8825,6 +8905,7 @@ canvas.catchEye=(p,onDone)=>{
   if(done)return
   done=true;cancelAnimationFrame(raf)
   if(trampoline===api)trampoline=null
+  voice.hush()
   zone?.remove();queued=grip=null
   grin?.remove()
   el.style.removeProperty('--delight')
@@ -8835,9 +8916,32 @@ canvas.catchEye=(p,onDone)=>{
  }
  // One tap arms one return. Capture the touch on the art, keeping the
  // masthead, captions and scrolling gutters available throughout the game.
+ function prepareNote(){
+  voice.prepare(score+1,!!target&&score===target&&!zone.dataset.record)
+ }
+ function installSpeaker(){
+  if(!window.AudioContext)return
+  const speaker=document.createElement('button')
+  speaker.className='rally-sound'
+  speaker.type='button'
+  speaker.setAttribute('aria-label','Jump sounds')
+  speaker.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8">'+
+   '<path d="M3 9h4l5-4v14l-5-4H3Z"/><path class="waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="cross" d="m16 10 5 5m0-5-5 5"/></svg>'
+  function sync(){
+   speaker.setAttribute('aria-pressed',String(!voice.muted))
+   speaker.title=voice.muted?'Turn jump sounds on':'Mute jump sounds'
+  }
+  sync()
+  speaker.addEventListener('pointerdown',e=>e.stopPropagation())
+  speaker.addEventListener('click',()=>{
+   voice.toggle();sync()
+   if(!voice.muted)prepareNote()
+  })
+  zone.append(speaker)
+ }
  function openRally(){
   zone=document.createElement('div')
-  zone.className='rally-zone';zone.setAttribute('aria-hidden','true')
+  zone.className='rally-zone'
   // The case scrolls inside a dialog. A fixed child would send an edge
   // swipe to the page behind it instead of the scrollable case.
   zone.style.top=(roof+(inCase?dialog.scrollTop:0))+'px'
@@ -8847,6 +8951,8 @@ canvas.catchEye=(p,onDone)=>{
   badge=zone.lastElementChild
   target=best=rallyMemory.read()
   if(best)badge.textContent='Best ×'+best
+  installSpeaker()
+  prepareNote()
   label.classList.toggle('right',x<W*.47||W>innerHeight)
   grin=document.createElementNS('http://www.w3.org/2000/svg','g')
   grin.setAttribute('class','rally-grin')
@@ -8871,7 +8977,10 @@ canvas.catchEye=(p,onDone)=>{
    const hand=queued||grip
    if(!hand?.down||hand.id!==e.pointerId)return
    hand.x=e.clientX;hand.y=e.clientY
-   if(e.type==='pointerup')hand.down=false
+   if(e.type==='pointerup'){
+    hand.down=false
+    prepareNote()
+   }
   }
   zone.addEventListener('pointermove',steer)
   zone.addEventListener('pointerup',steer)
@@ -8959,7 +9068,21 @@ canvas.catchEye=(p,onDone)=>{
   level=(score-1)/(score+2)
   el.style.setProperty('--delight',String(level))
   smile()
-  if(score%3===0&&party?.start!==t)bursts=ends.map(n=>({x:n.x,y:n.y}))
+  const won=party?.start===t
+  const beats=voice.sing(score,won)
+  singing=!!beats
+  if(singing){
+   // Round the mouth on takeoff, then articulate the sung syllables.
+   const duration=won ? .62 : .32
+   const frames=[{transform:'scale(.6,1.15)',offset:0},{transform:'scale(1)',offset:.106/duration}]
+   for(const at of beats.slice(1)){
+    frames.push({transform:'scaleY(.4)',offset:at/duration},
+     {transform:'scaleY(1.13)',offset:(at+.061)/duration})
+   }
+   frames.push({transform:'scaleY(1)',offset:1})
+   grin.animate(frames,{duration:duration*1000})
+  }
+  if(score%3===0&&!won)bursts=ends.map(n=>({x:n.x,y:n.y}))
   if(score<2&&!queued)return
   label.textContent='×'+score
   zone.classList.add('counting')
@@ -9117,7 +9240,7 @@ canvas.catchEye=(p,onDone)=>{
    w=mix(w,p.w,ease((after-66)/515))*(1+.035*sin(PI*clamp((after-395)/190,0,1)))
    turn=-s*pop*11;squash=1+.06*pop-.05*sin(PI*clamp((after-425)/160,0,1))
   }
-  const laugh=u>.24-.14*level&&u<.74+.15*level
+  const laugh=u>(singing ? .045 : .24-.14*level)&&u<(party ? .89 : .74+.15*level)
   const expression=heldAt&&t-heldAt>260?'look':before?'watch':compression>.37?'squash':laugh||after>0&&after<465?'joy':'look'
   lastPose={x:cx,y:cy,w,r:turn}
   if(el.dataset.bounce!==expression)el.dataset.bounce=expression
