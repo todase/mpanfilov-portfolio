@@ -6494,7 +6494,7 @@ function resetConsole(){
      }
      source.start()
      playing={source,gain}
-     return take.beats
+     return {beats:take.beats,answers:take.answers}
     }catch{ready=null}
    }
    return {prepare,sing,hush,toggle,get muted(){return silent}}
@@ -7634,26 +7634,66 @@ function resetConsole(){
    }
    return {sound,pcm,hum,add,pop,rustle}
   }
+  // The broad left tip sings a rounded "dum". The smaller tip answers
+  // with a light "li" and a quicker pitch scoop. Each consonant falls
+  // on the same cue that sets its triangle in motion.
+  function trianglePart(right,notes,frames,win){
+   const samples=new Float32Array(frames)
+   for(let i=0;i<notes.length;i++){
+    const [at,hz]=notes[i],offset=Math.round(at*rate)
+    const duration=Math.min((notes[i+1]?.[0]??frames/rate)-at,win ? .302 : right ? .215 : .217)
+    const end=Math.min(frames,offset+Math.round(duration*rate))
+    const level=(right ? .081 : .121)*Math.min(1,Math.sqrt((right?410:260)/hz))
+    let phase=0
+    for(let k=offset;k<end;k++){
+     const t=(k-offset)/rate
+     const slide=smooth(t/(right ? .057 : .047))
+     const vibrato=(right ? .009 : .005)*Math.sin(tau*(right ? 7 : 4.4)*t)*smooth(t/.074)
+     const bend=(right ? -.23 : .25)*(1-slide)+vibrato-(right ? .021 : .072)*smooth(1-(duration-t)/.065)
+     phase+=tau*hz*(1+bend)/rate
+     const s=Math.sin(phase),c=Math.cos(phase),s2=2*s*c,s3=2*c*s2-s
+     const mouth=contour(t,duration,right ? .012 : .014,right ? .081 : .067)
+     const vowel=right
+      ? s+(.13+.38*(1-slide))*s2+.26*s3+.10*(2*c*s3-s2)
+      : s+(.24+.21*mouth)*s2+.18*s3
+     samples[k]=level*mouth*vowel*(1-(right ? .44 : .22)*t/duration)
+    }
+   }
+   return samples
+  }
   function jumpSong(count,win){
    // Begin in the same pentatonic scale as the drawing. Above A5 the
    // intervals get smaller so even a long run stays in a singable range.
    const notes=[196,220,246.94,293.66,329.63,392,440,493.88,587.33,659.25,784,830.61,880]
    const high=Math.max(0,count-notes.length)
    const pitch=notes[count-1]??880*2**(.5*high/(high+10))
-   const length=win ? .748 : .39
+   const length=win ? .748 : .648
    const beats=win ? [0,.172,.312,.446] : [0]
-   const {hum,sound}=voiceBuffer(length,count)
+   const answers=win ? [beats,beats] : [[.253],[.426]]
+   // Lead, low harmony and high harmony in semitones. Change inversions
+   // on long runs so the three parts keep their own vocal ranges.
+   const parts=pitch<625 ? [[0,4,2,7],[-5,0,-3,4],[4,7,5,12]]
+    :pitch<820 ? [[0,-5,-2,3],[-16,-21,-17,-14],[3,-2,2,7]]
+    :[[0,-7,-3,0],[-15,-12,-19,-15],[5,-3,0,5]]
+   const notesAt=(times,part)=>times.map((at,i)=>[at,pitch*2**(parts[part][i]/12)])
+   const {hum,pcm}=voiceBuffer(win?length:.39,count)
    const level=.125*(196/pitch)**.31
    const open=.54+.42*(1-1/count)
-   if(!win)hum(0,length,[[0,pitch*.78],[.058,pitch]],level,open*.72)
-   else{
-    // The takeoff itself is the first syllable, then a quick turn and
-    // a held answer. Keep the top note gentle on a high-scoring run.
-    const steps=pitch<625?[0,4,2,7]:pitch<820?[0,-5,-2,3]:[0,-7,-3,0]
-    const phrase=beats.map((at,i)=>[at,pitch*2**(steps[i]/12)])
-    hum(0,length,phrase,level*1.15,.8,true)
+   if(!win)hum(0,.39,[[0,pitch*.78],[.058,pitch]],level,open*.72)
+   else hum(0,length,notesAt(beats,0),level*1.15,.8,true)
+   // One stereo buffer keeps all three voices sample-synchronous, even
+   // on a slow frame. Both answers remain audible on a mono phone.
+   const frames=Math.ceil(length*rate)
+   const low=trianglePart(false,notesAt(answers[0],1),frames,win)
+   const highPart=trianglePart(true,notesAt(answers[1],2),frames,win)
+   const sound=ac.createBuffer(2,frames,rate)
+   const l=sound.getChannelData(0),r=sound.getChannelData(1)
+   for(let i=0;i<frames;i++){
+    const lead=pcm[i]||0
+    l[i]=lead+low[i]+.31*highPart[i]
+    r[i]=lead+.31*low[i]+highPart[i]
    }
-   return {sound,beats}
+   return {sound,beats,answers}
   }
   function score(which,transfer,tune=melody){
    const length=transfer?hit+.94:homeAt/1000+.15
@@ -8861,7 +8901,8 @@ canvas.catchEye=(p,onDone,voice)=>{
  let previous=0,clock=0,originX=0,targetX=0,baseY=0,side=p.side
  let zone,label,queued=null,grip=null,score=0,lastPose
  let strain=0,braced=0,heldAt=0,slack=0,bursts=null
- let best,target,badge,grin,level=0,party=null,singing=false
+ let best,target,badge,grin,level=0,party=null,singing=null
+ const pulses=[0,0]
  // Keep a clear row for the score and best above the highest toss.
  const scoreRoom=W>innerHeight?0:29
  const lean=(a,b,f)=>a+wrap(b-a)*f
@@ -9069,13 +9110,13 @@ canvas.catchEye=(p,onDone,voice)=>{
   el.style.setProperty('--delight',String(level))
   smile()
   const won=party?.start===t
-  const beats=voice.sing(score,won)
-  singing=!!beats
+  singing=voice.sing(score,won)
   if(singing){
+   singing.start=t
    // Round the mouth on takeoff, then articulate the sung syllables.
    const duration=won ? .62 : .32
    const frames=[{transform:'scale(.6,1.15)',offset:0},{transform:'scale(1)',offset:.106/duration}]
-   for(const at of beats.slice(1)){
+   for(const at of singing.beats.slice(1)){
     frames.push({transform:'scaleY(.4)',offset:at/duration},
      {transform:'scaleY(1.13)',offset:(at+.061)/duration})
    }
@@ -9102,6 +9143,33 @@ canvas.catchEye=(p,onDone,voice)=>{
   const bottom=top+(lip+deep-top)*.75
   grin.innerHTML='<path d="'+path+'" fill="'+(score===1?'none':'#171424')+'" stroke="#171424" stroke-width="14" stroke-linejoin="round" stroke-linecap="round"/>'+
    (score<3?'':'<path fill="#ff86a2" d="M'+(300-tongue)+' '+(bottom-13)+' q'+tongue+' '+(-44*level)+' '+(tongue*2)+' 0 Q300 '+(bottom+9)+' '+(300-tongue)+' '+(bottom-13)+'"/>')
+ }
+ // Follow the audio onsets rather than the variable length of the jump.
+ // The left tip nods, the right one springs a little higher.
+ function reply(i,t){
+  if(!singing||voice.muted)return 0
+  const time=(t-singing.start)/1000
+  const notes=singing.answers[i]
+  for(let j=0;j<notes.length;j++){
+   const age=time-notes[j],len=min(i ? .185 : .21,(notes[j+1]??1)-notes[j])
+   if(age>=0&&age<len)return sin(PI*age/len)**2
+  }
+  return 0
+ }
+ function drawReplies(){
+  for(let i=0;i<2;i++){
+   const pulse=pulses[i]
+   if(pulse<.02)continue
+   const n=ends[i],direction=-half+(i ? -.13 : .13)
+   pen.save()
+   pen.lineWidth=2*unit;pen.strokeStyle=tone;pen.lineCap='round'
+   for(let j=0;j<2;j++){
+    const r=n.size*.71+unit*(3+6*j+6*pulse)
+    pen.globalAlpha=pulse*(j ? .65 : 1)
+    pen.beginPath();pen.arc(n.x,n.y,r,direction-.38,direction+.38);pen.stroke()
+   }
+   pen.restore()
+  }
  }
  function delight(cx,cy,u,salute){
   // Tiny beats of laughter fan out from the cheeks near the apex.
@@ -9253,12 +9321,13 @@ canvas.catchEye=(p,onDone,voice)=>{
   const yank=elapsed>0?sin(PI*clamp(elapsed/190,0,1)):0
   for(let i=0;i<2;i++){
    const n=ends[i],a=initial.ends[i],side=i?1:-1
+   const pulse=pulses[i]=reply(i,t)
    const reach=min(span+unit*(10+9*power-14*compression+8*yank+19*cheer-15*slack+20*braced),x-14,W-x-14)
    n.x=mix(a.x,x+side*reach,f)
-   n.y=mix(a.y,y+unit*(7*compression-5*yank-17*cheer-36*salute),f)
-   n.size=mix(a.size,(i?17:20)*(1+.09*compression+.24*salute),f)
+   n.y=mix(a.y,y+unit*(7*compression-5*yank-17*cheer-36*salute-(i?13:8)*pulse),f)
+   n.size=mix(a.size,(i?17:20)*(1+.09*compression+.24*salute+.18*pulse),f)
    const angle=atan2(contact-n.y,x-n.x)-half
-   n.r=lean(a.r,angle,f)+side*(.14*yank+.44*cheer+tau*ease(spin))
+   n.r=lean(a.r,angle,f)+side*(.14*yank+.44*cheer+tau*ease(spin)+.27*pulse)
    if(after>141){
     // Clear the widening face before the tips take their usual route home.
     const v=ease((after-141-i*45)/405)
@@ -9276,6 +9345,7 @@ canvas.catchEye=(p,onDone,voice)=>{
   if(elapsed>=0)celebrate(elapsed)
   if(after<=0&&u>0&&u<1&&score>=2)delight(cx,cy,u,salute)
   if(party)confetti(t,cx,cy,w)
+  drawReplies()
   raf=requestAnimationFrame(play)
  }
  return api
