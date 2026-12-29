@@ -1376,7 +1376,7 @@ svg.ticket[role="button"]:focus-visible{outline:3px solid #91e6db;outline-offset
 .planet[data-hello=dare] .lid{transform:scaleY(.86)}
 .planet[data-hello=surprise] .lid{transform:scale(1.085)}
 .planet[data-hello=surprise] .pupil circle:first-child{r:43px}
-</style><style>/* The portrait stays responsive across the whole cover, including its title. */
+</style><style>/* A mouse can brush the whole cover. Touch gets a dedicated drawing area. */
 #feature .stage .interactive-portrait{--portrait-size:1.56;--portrait-top:-2%}
 html:not(.paused) #feature .stage.is-live .art.interactive-portrait:not(.outgoing){transform:none}
 #feature .stage .art.interactive-portrait :is(img,video,canvas.portrait-trace){
@@ -1389,6 +1389,13 @@ html:not(.paused) #feature .stage.is-live .art.interactive-portrait:not(.outgoin
 #feature .stage .art.interactive-portrait.trace-ready img{opacity:0;transition:none}
 #feature .stage .art.interactive-portrait video.ready{opacity:0;z-index:1}
 #feature .stage.returning .art.interactive-portrait video.ready{opacity:1}
+/* Leave the margins, title and navigation free for native scrolling. */
+.portrait-brush{
+ position:absolute;z-index:2;inset:16% max(6%,calc(50% - 31svh)) 18%;
+ pointer-events:none;touch-action:none;touch-action:pinch-zoom;
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none
+}
+.trace-ready .portrait-brush:not([hidden]){pointer-events:auto}
 @media(max-width:700px){
  #feature .stage .interactive-portrait{--portrait-size:1.15;--portrait-top:-5%}
 }
@@ -1407,9 +1414,9 @@ dialog[data-portrait] .visual .art.ghost canvas.portrait-trace{
 }
 dialog[data-portrait] .art.trace-ready img{opacity:0}
 dialog[data-portrait=live] .visual .art.ghost video{opacity:0}
-dialog[data-portrait=live] .visual{pointer-events:auto}
-dialog[data-portrait=live] .visual .art{touch-action:pan-y pinch-zoom}
-dialog[data-portrait=live] .visual .art:after{content:"";position:absolute;inset:16% max(0px,calc(50% - 33dvh)) 18%;touch-action:none;cursor:crosshair;z-index:2}
+/* Hit the scrolling artwork instead of the fixed black backdrop in Film. */
+dialog[data-portrait] .visual{pointer-events:auto;touch-action:pan-y pinch-zoom}
+dialog[data-portrait=live] .visual .portrait-brush{cursor:crosshair}
 dialog[data-portrait=film] .art.ghost:has(video.ready) canvas{opacity:0}
 dialog[data-portrait] .art.ghost video{transition:opacity .33s}
 dialog[data-portrait] #gmModes{position:absolute;left:50%;translate:-50% 0;display:flex;align-items:center;gap:clamp(22px,2.4vw,60px);font:500 clamp(16px,1.3vw,28px)/1 Arial;letter-spacing:-.03em}
@@ -1466,12 +1473,30 @@ dialog[data-portrait] #more{white-space:nowrap}
  .gm-slices button[aria-pressed=true]::after{display:none!important}
  #gmExplain{max-width:50ch;min-height:5.5em;margin-top:1em}
 }
+@media(max-width:760px), (any-pointer:coarse) and (orientation:portrait){
+ dialog[data-portrait] .visual{height:100dvh;min-height:0}
+}
+@media(max-width:760px) and (orientation:portrait){
+ /* Frame the eyes above the copy. Keep the still, film and both canvas
+    layers in the same coordinates through the opening animation. */
+ dialog[data-portrait] .visual .art.ghost :is(canvas.portrait-trace,video,img){
+  height:100%;width:auto;top:-15%;left:calc(50% + clamp(0px,24dvh - 32vw,11dvh));translate:-50% 0;transform:scale(1.42)
+ }
+ dialog[data-portrait] .case-shade{
+  background:linear-gradient(#000b,transparent 25%,transparent 47%,#0005 63%,#000c 87%,#000 100%)
+ }
+ dialog[data-portrait] #gmModes{top:calc(100% + 5px);gap:28px;text-shadow:0 1px 5px #000}
+ dialog[data-portrait] #gmModes button{color:#eee;text-shadow:inherit}
+ dialog[data-portrait] #gmModes button[aria-pressed=true]{color:var(--a)}
+ dialog[data-portrait] .visual .portrait-brush{inset:14% 6% 24%}
+ dialog[data-portrait] .copy{
+  padding:0 var(--edge) max(20px,env(safe-area-inset-bottom));
+  text-shadow:0 1px 12px #000,0 1px 3px #000;pointer-events:auto;touch-action:pan-y pinch-zoom
+ }
+ .phase dialog[data-portrait] .copy h2{font-size:clamp(32px,min(11.7vw,6.3dvh),68px);margin:.23em 0 0}
+ dialog[data-portrait] .copy p{font-size:clamp(16px,4.2vw,21px);line-height:1.31;margin:.75em 0 .5em}
+}
 @media(max-width:760px){
- dialog[data-portrait] .visual .art.ghost canvas.portrait-trace{top:6%;transform:scale(1.04)}
- dialog[data-portrait] #gmModes{top:max(57dvh,250px);gap:28px}
- dialog[data-portrait] .copy{padding-top:max(66dvh,320px)}
- dialog[data-portrait] .case-shade{background:linear-gradient(#0009,transparent 18%,transparent 43dvh,#000 60dvh)}
- dialog[data-portrait] .visual .art:after{inset:17% 9% 17%}
  #gmModes input{top:80%;width:150%;left:-25%}
  .gm-head .mono{font-size:10px;max-width:16ch}
  .gm-head i,.gm-finish i{display:block;height:0;overflow:hidden}
@@ -1893,12 +1918,9 @@ body:has(dialog[open]) :is(#feature,#selected) .planet .body{animation-play-stat
  .case-view #cat .see-print:not([hidden]){transition:none}
 }
 
-/* Keep the Live / Film bar clear of the project links on short portrait screens. */
+/* Keep the lower text compact on short phones. */
 @media(max-width:760px) and (max-height:738px) and (orientation:portrait){
- dialog[data-portrait] .visual{height:57dvh}
- dialog[data-portrait] #gmModes{top:49dvh}
- dialog[data-portrait] .case-shade{background:linear-gradient(#0009,transparent 16%,transparent 38dvh,#000 54dvh)}
- dialog[data-portrait] .copy{padding-top:calc(49dvh + 62px);padding-bottom:18px}
+ dialog[data-portrait] .copy{padding-bottom:max(12px,env(safe-area-inset-bottom))}
  .phase dialog[data-portrait] .copy h2{margin:.28em 0 0;font-size:min(10vw,7dvh)}
  dialog[data-portrait] .copy p{margin:.68em 0 .41em;line-height:1.25;font-size:clamp(15px,3.9vw,17px)}
 }
@@ -2945,6 +2967,11 @@ const portrait=(()=>{
  let cover=null,inside=false
  const canvas=document.createElement('canvas')
  canvas.className='portrait-trace';canvas.setAttribute('aria-hidden','true')
+ // The browser chooses between panning and drawing at touch-down. Give
+ // only the face a real hit target and move it with the shared canvas.
+ const brushSurface=document.createElement('div')
+ brushSurface.className='portrait-brush'
+ brushSurface.setAttribute('aria-hidden','true')
  const ctx=canvas.getContext('2d',{alpha:false,willReadFrequently:true})
  const pad=160,clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
  const smooth=x=>x*x*(3-2*x)
@@ -3117,9 +3144,10 @@ const portrait=(()=>{
   if(art===next)return
   art?.classList.remove('trace-ready')
   art=next
-  resetPoint();held=false
+  resetPoint()
   if(art){
    art.classList.add('interactive-portrait')
+   art.append(brushSurface)
    const img=art.querySelector('img')
    img.src=src
    if(shade){art.append(canvas);art.classList.add('trace-ready')}
@@ -3396,16 +3424,17 @@ const portrait=(()=>{
   if(inside&&document.activeElement===pen){penLabel(true);penPlacement()}
  })
 
- function resetPoint(){point=finger=null}
+ function resetPoint(){point=finger=null;held=false}
  function sync(){
   inside=caseOpen&&detail===2
   place(inside?visual.firstElementChild:cover)
   const active=!!(art&&enabled()&&!exposure.open&&(inside?memory.isLive():visible&&!caseOpen&&!dialog.open))
+  brushSurface.hidden=!active
   exposure.sync(inside?art:null,inside&&active&&!leaving)
   penSync(active)
   if(active===running)return
   running=active
-  resetPoint();held=false
+  resetPoint()
   if(active){
    if(frozenAt){
     const gap=performance.now()-frozenAt
@@ -3423,6 +3452,7 @@ const portrait=(()=>{
  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;sync()}).observe(area)
  function input(e){
   if(!running||!e.isPrimary||!shade||e.target.closest('.see-print')||inside!==(e.currentTarget===dialog))return false
+  if(e.pointerType==='touch'&&e.target!==brushSurface)return false
   if(inside&&(leaving||e.target.closest('a,button,input,.case-bar,#gmProcess')||e.clientY>visual.getBoundingClientRect().bottom)){
    resetPoint();return false
   }
@@ -3430,11 +3460,11 @@ const portrait=(()=>{
  }
  for(const surface of [area,dialog]){
   surface.addEventListener('pointerleave',resetPoint)
-  surface.addEventListener('pointercancel',()=>{resetPoint();held=false})
+  surface.addEventListener('pointercancel',resetPoint)
   surface.addEventListener('pointerdown',e=>{
    if(!input(e)||e.pointerType!=='touch')return
+   brushSurface.setPointerCapture(e.pointerId)
    held=false
-   if(e.target.closest('a,button')){resetPoint();return}
    point=finger={x:e.clientX,y:e.clientY,when:e.timeStamp}
   },{passive:true})
   surface.addEventListener('pointermove',e=>{
@@ -3445,7 +3475,6 @@ const portrait=(()=>{
     if(!finger)return
     const dx=Math.abs(next.x-finger.x),dy=Math.abs(next.y-finger.y)
     if(Math.hypot(dx,dy)<(inside?3:5))return
-    if(!inside&&dy>dx){resetPoint();return}
     held=true
    }
    if(point){
@@ -3457,10 +3486,10 @@ const portrait=(()=>{
   surface.addEventListener('pointerup',e=>{
    if(e.pointerType!=='touch'||!input(e))return
    if(finger&&!held&&Math.hypot(e.clientX-finger.x,e.clientY-finger.y)<8){
-    // A tap lifts the particles locally. A swipe on the cover still navigates.
+    // A tap lifts the particles locally.
     brush(finger,{x:finger.x+9,y:finger.y-8,when:finger.when+14},true)
    }
-   resetPoint();held=false
+   resetPoint()
   },{passive:true})
  }
  window.addEventListener('blur',resetPoint)
