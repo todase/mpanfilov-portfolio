@@ -612,7 +612,29 @@ body.show #ribbonBar{display:none}
 }
 @media(max-width:346px){#ribbonBar:has(#undoMix:not([hidden])) #chapterChip svg{display:none}}
 </style>
-</head>
+<style>#touchTools{display:none}
+@media(pointer:coarse),(max-width:760px){
+ body{box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+ body header{padding:6px 10px;transition:transform .27s,opacity .22s}
+ body #ribbonBar{padding-bottom:6px}
+ body .tools{gap:0}
+ body .tools :is(.icon,.pill):not(.cta),body .footTools .icon{width:44px;height:44px}
+ body #stage{margin:0 9px}
+ body:not(.show).immersed header,body:not(.show).immersed #ribbonBar{position:absolute;pointer-events:none;opacity:0;visibility:hidden}
+ body:not(.show).immersed header{transform:translateY(-100%)}
+ body:not(.show).immersed #ribbonBar{transform:translateY(100%);bottom:0}
+ body.immersed:not(.show) #stage{margin:0}
+ body.immersed:not(.show) #scene{border-radius:0}
+ body.immersed:not(.show) #touchTools{display:grid;position:fixed;right:max(9px,env(safe-area-inset-right));top:max(7px,env(safe-area-inset-top));width:44px;height:44px;place-items:center;border:1px solid #fff4;border-radius:50%;background:#11101dd9;color:#fff6df;z-index:10}
+ body.immersed:not(.show) #touchTools svg{width:22px;fill:currentColor}
+ body.immersed:not(.show) #touchCaption{display:block;position:fixed;text-align:center;pointer-events:none;color:#fff6df;background:#14111fc9;max-width:84%;border-radius:22px;bottom:max(6px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:6px 13px;white-space:nowrap;font:600 clamp(11px,3.1vw,14px)/1.15 Arial;z-index:5;transition:opacity .32s;overflow:hidden;text-overflow:ellipsis}
+ body #touchCaption:empty{opacity:0}
+ #scene{-webkit-touch-callout:none}
+}
+#touchCaption{display:none}
+@media(max-width:365px){body header .brand{max-width:calc(100vw - 244px)}body header h1{font-size:14px;white-space:normal}}
+@media(prefers-reduced-motion:reduce){body header,body.immersed #touchCaption{transition:none}}
+</style></head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute;width:0;height:0">
 <defs>
@@ -3183,6 +3205,7 @@ function knock(now){
 function opening(){
   const t=inviteTime();
   titleBackdrop(anchor,.38*Math.sin(seconds()*1.83));
+  if(palm&&hideAndPeek())return;
   if(salute&&!held){drawSalute(salute);return}
   if(!attention||reduced.matches||held){pressCap(...anchor,80,1,0,1,0,quietPeek(attention));return}
   if(t>=1.38){
@@ -4644,7 +4667,7 @@ function gameAction(name){
  }
  btn.onclick=ev=>{
   if(waiter||btn.hidden)return;
-  keys=ev.detail===0;enableEffects();
+  keys=ev.type==="click"&&ev.detail===0;enableEffects();
   if(state==='hide'){
     if(keys)aimAt(anchor.slice(),'keyboard');
     spotButton();return
@@ -4705,6 +4728,85 @@ btn.onpointermove=ev=>{
   mouseX=clamp(2*(ev.clientX-r.left)/r.width-1,-1,1);
   mouseY=clamp(2*(ev.clientY-r.top)/r.height-1,-1,1)
 };
+// Preserve the first tap. Reframe only when the finger is up.
+const touchStage=(()=>{
+ const mobile=matchMedia('(pointer:coarse), (max-width:760px)')
+ const tools=document.createElement('button'),caption=document.createElement('span')
+ tools.id='touchTools';tools.setAttribute('aria-label','Show game controls')
+ tools.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/></svg>'
+ caption.id='touchCaption';caption.setAttribute('aria-hidden','true')
+ document.body.append(tools,caption)
+ const wrapper=window.frameElement?.closest('#gamePlayer')
+ let hidden=false,hideText=0,arming=0,timer=0
+ function text(){
+  if(!hidden)return
+  caption.textContent=$('subtitle').textContent
+  clearTimeout(hideText)
+  hideText=setTimeout(()=>caption.textContent='',3200)
+ }
+ new MutationObserver(text).observe($('subtitle'),{subtree:true,characterData:true,childList:true})
+ function mode(on){
+  clearTimeout(timer)
+  if(on===hidden)return
+  hidden=on
+  document.body.classList.toggle('immersed',on)
+  wrapper?.classList.toggle('focussed',on)
+  if(on){text();if(!reduced.matches)area.animate([{opacity:.83},{opacity:1}],{duration:330})}
+  else caption.textContent=''
+ }
+ tools.onclick=()=>mode(false)
+ mobile.addEventListener('change',()=>mode(false))
+ window.addEventListener('keydown',e=>{if(hidden&&(e.key==='Tab'||e.key==='Escape'))mode(false)},true)
+ area.addEventListener('pointerdown',ev=>{
+  if(!ev.isPrimary||ev.button!==0||!mobile.matches||covered())return
+  clearTimeout(timer);arming=ev.pointerId
+ },true)
+ window.addEventListener('pointercancel',()=>{arming=0;clearTimeout(timer)},true)
+ window.addEventListener('pointerup',ev=>{
+  if(ev.pointerId!==arming)return
+  arming=0
+  timer=setTimeout(()=>{if(mobile.matches&&!covered()&&!document.body.classList.contains('show'))mode(true)},210)
+ },true)
+ return {mode}
+})()
+// Keep the hit target under capture. The drawing alone ducks under the thumb.
+var palm=null,palmUp=-Infinity
+function hideAndPeek(){
+ const p=palm,t=gameNow()-p.at
+ if(t<85)return false
+ const soften=x=>{const f=clamp(x);return f*f*(3-2*f)}
+ const duck=soften((t-85)/198),peek=soften((t-335)/275)
+ const point=between(p.from,target,duck),sign=p.side
+ p.drawn=safe([point[0]+sign*peek*(95+6*Math.sin(t*.008)),point[1]-peek*(66+5*Math.cos(t*.007))],64)
+ if(!p.noticed&&peek>.54){p.noticed=true;navigator.vibrate?.(10)}
+ pressCap(...p.drawn,80-49*duck+33*peek,1,sign*.18*peek,1-.13*Math.sin(PI*duck),0)
+ return true
+}
+btn.addEventListener('pointerdown',e=>{
+ if(e.pointerType!=='touch'||!e.isPrimary||state!=='idle'||waiter||covered()||reduced.matches)return
+ palm={id:e.pointerId,at:gameNow(),from:anchor.slice(),side:target[0]>400?-1:1}
+ btn.setPointerCapture(e.pointerId)
+})
+function unpalm(e){
+ if(!palm||e.pointerId!=null&&palm.id!==e.pointerId)return
+ if(e.type==='pointerup'&&palm.drawn&&state==='idle'){
+  anchor=safe(palm.drawn,92);if(attention)attention.base=anchor.slice()
+  // A drag may suppress the browser's click. Let the trusted release start
+  // the same sequence exactly once, after the global release listener.
+  palmUp=e.timeStamp
+  setTimeout(()=>{if(state==='idle'&&!covered()&&!waiter&&palmUp===e.timeStamp)btn.onclick(e)},0)
+ }
+ palm=null
+}
+for(const type of ['pointerup','pointercancel','blur'])window.addEventListener(type,unpalm,true)
+btn.addEventListener('click',e=>{
+ if(e.detail&&e.timeStamp-palmUp<410){e.stopImmediatePropagation();e.preventDefault()}
+},true)
+matchMedia('(orientation: portrait)').addEventListener('change',e=>{
+ unpalm(e)
+ if(!reduced.matches)area.animate([{opacity:.45},{opacity:1}],{duration:290})
+})
+
 btn.onpointerdown=ev=>{
   if(ev.button===0&&!waiter){enableEffects();held=true;tapDepth=1;paint()}
 };
