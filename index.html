@@ -40,6 +40,10 @@
  function assets(){
   // Templates are mounted again after the address changes.
   for(const t of [document,...Array.from(document.querySelectorAll('template'),e=>e.content)]){
+   // Resolve each festival candidate once, before history changes the base URL.
+   for(const el of t.querySelectorAll('picture.festival-photo source[srcset]')){
+    el.srcset=el.srcset.replace(/(^|,\s*)(?:\.\.\/)*media\//g,(_,sep)=>sep+base+'media/')
+   }
    for(const el of t.querySelectorAll('[src],[data-src],[data-poster],[poster],image[href]')){
     for(const attr of ['src','data-src','data-poster','poster','href']){
      const v=el.getAttribute(attr)
@@ -448,7 +452,7 @@ dialog.game-story{isolation:isolate;scrollbar-width:thin;scrollbar-color:#666 #0
 .loop-case .wide img{aspect-ratio:1.79;object-position:50% 48%}
 .loop-case .console-pair,.loop-case .items,.loop-case .paper{margin-top:var(--g)}
 .loop-case .console-pair img{aspect-ratio:1.02;object-position:50% 51%}
-.loop-case .console-pair img+img{object-position:50% 42%}
+.loop-case .console-pair picture+picture img{object-position:50% 42%}
 .loop-case .hardware{display:grid;grid-template-columns:46% 43%;gap:7%;align-items:center;margin:var(--space) 0}
 .loop-case .machine{background:radial-gradient(#ffffff18 .8px,transparent 1px) 0 0 / 18px 18px,#121214;padding:2.5vw;overflow:hidden}
 .loop-case .cabinet>svg{width:100%;height:clamp(510px,45vw,1024px);margin:auto;overflow:visible}
@@ -468,10 +472,10 @@ dialog.game-story{isolation:isolate;scrollbar-width:thin;scrollbar-color:#666 #0
 .loop-case .parts-list p{margin-top:.36em;color:#bcbcbc;font-size:clamp(15px,1.18vw,26px)}
 .loop-case .room-hug,.loop-case .paper{grid-template-columns:2fr 1fr}
 .loop-case .room-hug img,.loop-case .paper img{width:100%;height:100%;min-height:0}
-.loop-case .room-hug img:first-child{aspect-ratio:1.5}
+.loop-case .room-hug picture:first-child img{aspect-ratio:1.5}
 .loop-case .room-hug img+img{aspect-ratio:.75;object-position:70% center}
-.loop-case .paper img:first-child{aspect-ratio:1.5}
-.loop-case .paper img:last-child{aspect-ratio:.75}
+.loop-case .paper picture:first-child img{aspect-ratio:1.5}
+.loop-case .paper picture:last-child img{aspect-ratio:.75}
 .loop-case .items figcaption{padding-bottom:1.7em;color:#ccc}
 .loop-case .instrument>div{min-width:0}
 .loop-case :is(.pad,.ticket-bed){aspect-ratio:1.65;display:grid;align-items:center;position:relative;overflow:hidden}
@@ -549,7 +553,7 @@ dialog.game-story{isolation:isolate;scrollbar-width:thin;scrollbar-color:#666 #0
  .loop-case .mech{margin-top:20px}
  .loop-case .parts-list ol{margin-top:20px}
  .loop-case .items figcaption{font-size:12px}
- .loop-case .room-hug img:first-child{aspect-ratio:1.06}
+ .loop-case .room-hug picture:first-child img{aspect-ratio:1.06}
  .loop-case .room-hug{grid-template-columns:1.55fr 1fr}
  .loop-case .instrument-controls{padding:1em 0}
  .loop-case .join{padding:50px 0}
@@ -669,7 +673,7 @@ dialog.game-story{isolation:isolate;scrollbar-width:thin;scrollbar-color:#666 #0
 .loop-case .mech{margin-top:15px}
 .loop-case #resumeAssembly{font-size:clamp(13px,1vw,18px);position:absolute;top:16px;right:18px;padding:.55em;background:#121214dd}
 .loop-case .room-hug{display:block}
-.loop-case .room-hug img:first-child{aspect-ratio:1.88;height:auto;object-position:center 46%}
+.loop-case .room-hug picture:first-child img{aspect-ratio:1.88;height:auto;object-position:center 46%}
 .loop-case .reaction-portrait{position:relative;isolation:isolate}
 .loop-case .reaction-portrait img{width:100%;height:min(85dvh,55vw);object-position:58% 41%}
 .loop-case .reaction-portrait:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#08060cb0,transparent 55%),linear-gradient(0deg,#0009,transparent 33%)}
@@ -712,7 +716,7 @@ dialog.game-story{isolation:isolate;scrollbar-width:thin;scrollbar-color:#666 #0
  .loop-case .assembly-run{padding-bottom:0}
  .loop-case .machine{padding:20px 17px 15px}
  .loop-case .cabinet>svg{height:clamp(328px,104vw,495px)}
- .loop-case .room-hug img:first-child{aspect-ratio:1.3}
+ .loop-case .room-hug picture:first-child img{aspect-ratio:1.3}
  .loop-case .reaction-portrait img{height:104vw;object-position:67% center}
  .loop-case .reaction-portrait figcaption{bottom:7%;font-size:8vw}
  .loop-case .reaction-portrait:after{background:linear-gradient(transparent 53%,#000c)}
@@ -1031,7 +1035,7 @@ html:not(.paused) #studies .project.is-live .breath :is(img,video){transform:sca
 .game-story #startFilm {
  background:
    linear-gradient(to top,rgba(0,0,0,.83),transparent 33%),
-   url("media/loop/room1.jpg") center 58% / cover no-repeat #090909;
+   var(--loop-room1,url("media/loop/room1.jpg")) center 58% / cover no-repeat #090909;
  padding:0 3vw 2.6vw;
 }
 .game-story .film-caption{gap:.65em;text-shadow:0 1px 10px #0007}
@@ -1041,7 +1045,7 @@ html:not(.paused) #studies .project.is-live .breath :is(img,video){transform:sca
  .game-story .film-screen:has(#startFilm:not([hidden])){aspect-ratio:1.23}
  .game-story #startFilm{
   background:linear-gradient(transparent 57%,#0a0a0a 82%),
-    url("media/loop/room1.jpg") center top / 100% auto no-repeat #0a0a0a;
+    var(--loop-room1,url("media/loop/room1.jpg")) center top / 100% auto no-repeat #0a0a0a;
   padding:0 4vw 4vw
  }
  .game-story .film-caption{gap:1.4vw}
@@ -1191,7 +1195,7 @@ html:not(.paused) #studies .project.is-live .breath :is(img,video){transform:sca
 .fl-screen .projection,.fl-poster .fl-wall{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .fl-screen .projection{aspect-ratio:1900/1267}
 .fl-poster .fl-wall{aspect-ratio:2720/1536}
-.fl-stage :is(.projection,.fl-wall)>img,.fl-stage .room-screen{display:block;position:absolute;inset:0;height:100%;width:100%;pointer-events:none}
+.fl-stage :is(.projection,.fl-wall) img,.fl-stage .room-screen{display:block;position:absolute;inset:0;height:100%;width:100%;pointer-events:none}
 .fl-stage .room-screen{opacity:1;transition:none}
 .fl-poster .personal-print,.fl-poster .fl-wall:after{
  position:absolute;left:40.76%;top:22.73%;width:18.84%;height:47.9%;display:block;
@@ -1646,7 +1650,7 @@ dialog[data-portrait] #more{white-space:nowrap}
 .live-cover.exhibition{
  inset:auto;left:0;top:50%;width:100%;height:auto;aspect-ratio:1900/1267;
  translate:0 -50%;overflow:visible;container-type:inline-size;isolation:isolate;
- background:#27202b url('media/loop/room5.jpg') 50% 50%/100% 100% no-repeat}
+ background:#27202b var(--loop-room5,url('media/loop/room5.jpg')) 50% 50%/100% 100% no-repeat}
 .live-cover.exhibition:before,.live-cover.exhibition:after{content:none}
 .exhibition .screen-art{display:block;position:absolute;inset:0;width:100%;height:100%;color:#332f49;opacity:.96}
 .exhibition.recalled .screen-art{opacity:1}
@@ -2405,7 +2409,7 @@ dialog[data-study=hollow-breath] #studyCue path,dialog[data-study=signal-study] 
  .loop-case .machine .mech span{font-size:10px}
  .loop-case .machine .mech #resumeAssembly{font-size:12px}
 }
-</style></head><body id="top">
+</style><style>.festival-photo{display:contents}.festival-photo>source{display:none}@supports (background-image:image-set(url("a.webp") type("image/webp"))){html{--loop-room1:image-set(url("media/loop/web/room1-1900.webp") type("image/webp"),url("media/loop/room1.jpg") type("image/jpeg"));--loop-room5:image-set(url("media/loop/web/room5-1900.webp") type("image/webp"),url("media/loop/room5.jpg") type("image/jpeg"));}@media (max-width: 760px), (pointer: coarse) and (max-width: 1000px){html{--loop-room1:image-set(url("media/loop/web/room1-1200.webp") type("image/webp"),url("media/loop/room1.jpg") type("image/jpeg"));--loop-room5:image-set(url("media/loop/web/room5-1200.webp") type("image/webp"),url("media/loop/room5.jpg") type("image/jpeg"));}}}</style></head><body id="top">
 <aside hidden><button id="hide"></button></aside>
 <main><section id="feature" aria-label="Featured projects" aria-roledescription="carousel">
 <div class="stage"></div>
@@ -2606,7 +2610,7 @@ dialog[data-study=hollow-breath] #studyCue path,dialog[data-study=signal-study] 
       <h2>One hand.<br><em>One trackball.</em></h2>
       <p>One visitor steers the cursor. A small turn of the wrist fills the wall with a line the whole room can hear.</p>
     </div>
-    <figure class="wide full-bleed"><div class="projection"><img loading="lazy" width="1900" height="1267" src="media/loop/room1.jpg" alt="Visitors watching the game projected in a concrete festival hall">
+    <figure class="wide full-bleed"><div class="projection"><picture class="festival-photo"><source type="image/webp" media="(max-width: 760px), (pointer: coarse) and (max-width: 1000px)" srcset="media/loop/web/room1-1200.webp"><source type="image/webp" srcset="media/loop/web/room1-1900.webp"><img decoding="async" fetchpriority="auto" loading="lazy" width="1900" height="1267" src="media/loop/room1.jpg" alt="Visitors watching the game projected in a concrete festival hall"></picture>
      <svg class="room-screen" viewBox="0 0 1900 1267" aria-hidden="true">
       <defs><clipPath id="wall-mask"><path d="M1134 179L1790 151L1730 633L1123 554Z"/></clipPath>
        <linearGradient id="light" x2=".8" y2="1"><stop stop-color="#534d65"/><stop offset="1" stop-color="#333050"/></linearGradient></defs>
@@ -2622,8 +2626,8 @@ dialog[data-study=hollow-breath] #studyCue path,dialog[data-study=signal-study] 
      </svg>
      </div></figure>
     <div class="pair console-pair">
-      <img loading="lazy" width="1664" height="2496" src="media/loop/room2.jpg" alt="The control pedestal and its player-facing ticket slot">
-      <img loading="lazy" width="1664" height="2496" src="media/loop/room3.jpg" alt="A visitor rolling the turquoise trackball">
+      <picture class="festival-photo"><source type="image/webp" sizes="(max-width:760px) 45vw, 54vw" srcset="media/loop/web/room2-400.webp 400w, media/loop/web/room2-640.webp 640w, media/loop/web/room2-960.webp 960w, media/loop/web/room2-1280.webp 1280w, media/loop/web/room2-1664.webp 1664w"><img decoding="async" fetchpriority="low" loading="lazy" width="1664" height="2496" src="media/loop/room2.jpg" alt="The control pedestal and its player-facing ticket slot"></picture>
+      <picture class="festival-photo"><source type="image/webp" sizes="(max-width:760px) 45vw, 54vw" srcset="media/loop/web/room3-400.webp 400w, media/loop/web/room3-640.webp 640w, media/loop/web/room3-960.webp 960w, media/loop/web/room3-1280.webp 1280w, media/loop/web/room3-1664.webp 1664w"><img decoding="async" fetchpriority="low" loading="lazy" width="1664" height="2496" src="media/loop/room3.jpg" alt="A visitor rolling the turquoise trackball"></picture>
     </div>
     <div class="assembly-run"><div class="hardware">
       <div class="console-track"><div class="machine">
@@ -2645,7 +2649,7 @@ dialog[data-study=hollow-breath] #studyCue path,dialog[data-study=signal-study] 
       </div>
     </div>
     </div>
-    <div class="room-hug full-bleed"><img loading="lazy" width="1900" height="1267" src="media/loop/room5.jpg" alt="The hug on a room-sized festival screen"></div>
+    <div class="room-hug full-bleed"><picture class="festival-photo"><source type="image/webp" media="(max-width: 760px), (pointer: coarse) and (max-width: 1000px)" srcset="media/loop/web/room5-1200.webp"><source type="image/webp" srcset="media/loop/web/room5-1900.webp"><img decoding="async" fetchpriority="auto" loading="lazy" width="1900" height="1267" src="media/loop/room5.jpg" alt="The hug on a room-sized festival screen"></picture></div>
     <figure class="reaction-portrait full-bleed"><img loading="lazy" src="media/loop/smile.jpg" alt="A close-up of the player's smile"><figcaption>A room full of people.<br><em>One private smile.</em></figcaption></figure>
   </section>
   <section id="print" class="chapter">
@@ -2654,7 +2658,7 @@ dialog[data-study=hollow-breath] #studyCue path,dialog[data-study=signal-study] 
       <h2>Beyond the screen.</h2>
       <p>An eye, a line and three colours carry the game into the foyer. Your drawing becomes part of the festival poster.</p>
     </div>
-    <img class="print-wall" loading="lazy" width="2720" height="1536" src="media/loop/print0.jpg" alt="Three Loop campaign posters on the festival foyer wall">
+    <picture class="festival-photo"><source type="image/webp" sizes="92vw" srcset="media/loop/web/print0-768.webp 768w, media/loop/web/print0-1200.webp 1200w, media/loop/web/print0-1600.webp 1600w, media/loop/web/print0-2160.webp 2160w, media/loop/web/print0-2720.webp 2720w"><img decoding="async" fetchpriority="high" class="print-wall" loading="lazy" width="2720" height="1536" src="media/loop/print0.jpg" alt="Three Loop campaign posters on the festival foyer wall"></picture>
     <div class="trio items">
      <figure><svg class="personal-print" viewBox="0 0 440 588" role="img" aria-label="Loop festival poster featuring your drawing">
        <rect width="440" height="588" fill="#ff90bd"/>
@@ -2666,11 +2670,11 @@ dialog[data-study=hollow-breath] #studyCue path,dialog[data-study=signal-study] 
        </g>
        <g transform="translate(34 284) rotate(-8) scale(.74)"><path class="poster-ink" fill="none" stroke="#4624cf" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/></g>
       </svg><figcaption id="printCaption">Your poster</figcaption></figure>
-     <figure><img loading="lazy" width="1760" height="2352" src="media/loop/print1.jpg" alt="Catch me poster"><figcaption>Wall poster</figcaption></figure>
-     <figure><img loading="lazy" width="1760" height="2352" src="media/loop/print4.jpg" alt="Loop festival pass on a blue jacket"><figcaption>Festival pass</figcaption></figure>
-     <figure><img loading="lazy" width="1760" height="2352" src="media/loop/print5.jpg" alt="Illustrated cream canvas bag"><figcaption>Canvas tote</figcaption></figure>
+     <figure><picture class="festival-photo"><source type="image/webp" sizes="(max-width:760px) 44vw, 22vw" srcset="media/loop/web/print1-384.webp 384w, media/loop/web/print1-640.webp 640w, media/loop/web/print1-960.webp 960w, media/loop/web/print1-1280.webp 1280w"><img decoding="async" fetchpriority="auto" loading="lazy" width="1760" height="2352" src="media/loop/print1.jpg" alt="Catch me poster"></picture><figcaption>Wall poster</figcaption></figure>
+     <figure><picture class="festival-photo"><source type="image/webp" sizes="(max-width:760px) 44vw, 22vw" srcset="media/loop/web/print4-384.webp 384w, media/loop/web/print4-640.webp 640w, media/loop/web/print4-960.webp 960w, media/loop/web/print4-1280.webp 1280w"><img decoding="async" fetchpriority="auto" loading="lazy" width="1760" height="2352" src="media/loop/print4.jpg" alt="Loop festival pass on a blue jacket"></picture><figcaption>Festival pass</figcaption></figure>
+     <figure><picture class="festival-photo"><source type="image/webp" sizes="(max-width:760px) 44vw, 22vw" srcset="media/loop/web/print5-384.webp 384w, media/loop/web/print5-640.webp 640w, media/loop/web/print5-960.webp 960w, media/loop/web/print5-1280.webp 1280w"><img decoding="async" fetchpriority="auto" loading="lazy" width="1760" height="2352" src="media/loop/print5.jpg" alt="Illustrated cream canvas bag"></picture><figcaption>Canvas tote</figcaption></figure>
     </div>
-    <div class="paper"><img loading="lazy" width="2496" height="1664" src="media/loop/print2.jpg" alt="Cream and pink admission ticket with the player's signature"><img loading="lazy" width="1760" height="2352" src="media/loop/print3.jpg" alt="Detail of the pink ticket stub"></div>
+    <div class="paper"><picture class="festival-photo"><source type="image/webp" sizes="61vw" srcset="media/loop/web/print2-512.webp 512w, media/loop/web/print2-800.webp 800w, media/loop/web/print2-1200.webp 1200w, media/loop/web/print2-1680.webp 1680w"><img decoding="async" fetchpriority="auto" loading="lazy" width="2496" height="1664" src="media/loop/print2.jpg" alt="Cream and pink admission ticket with the player's signature"></picture><picture class="festival-photo"><source type="image/webp" sizes="31vw" srcset="media/loop/web/print3-320.webp 320w, media/loop/web/print3-480.webp 480w, media/loop/web/print3-720.webp 720w, media/loop/web/print3-960.webp 960w"><img decoding="async" fetchpriority="auto" loading="lazy" width="1760" height="2352" src="media/loop/print3.jpg" alt="Detail of the pink ticket stub"></picture></div>
   </section>
   <section id="gesture" class="chapter">
     <div class="chapter-line"><span>05 / The keepsake</span><span>Try it here</span></div>
@@ -2729,7 +2733,7 @@ dialog[data-study=hollow-breath] #studyCue path,dialog[data-study=signal-study] 
  </div>
  <div class="fl-stage" aria-hidden="true">
   <div class="fl-scene fl-screen" hidden></div>
-  <div class="fl-scene fl-poster" hidden><div class="fl-wall"><img src="media/loop/print0.jpg" width="2720" height="1536" alt="" loading="lazy"></div></div>
+  <div class="fl-scene fl-poster" hidden><div class="fl-wall"><picture class="festival-photo"><source type="image/webp" sizes="92vw" srcset="media/loop/web/print0-768.webp 768w, media/loop/web/print0-1200.webp 1200w, media/loop/web/print0-1600.webp 1600w, media/loop/web/print0-2160.webp 2160w, media/loop/web/print0-2720.webp 2720w"><img decoding="async" fetchpriority="high" src="media/loop/print0.jpg" width="2720" height="1536" alt="" loading="lazy"></picture></div></div>
   <div class="fl-scene fl-ticket" hidden></div>
   <svg class="fl-ink" aria-hidden="true" focusable="false">
    <path id="flStroke" fill="none" stroke-linejoin="round" stroke-linecap="round" pathLength="1"/>
@@ -5525,6 +5529,15 @@ function createStory(){
  dialog.addEventListener('scroll',onScroll,{passive:true})
  window.addEventListener('resize',onScroll)
  function jump(el,center=false){
+  if(el?.id==='print'){
+   const lead=q('.print-wall')
+   lead.loading='eager'
+   // An explicit jump is the only occasion to bring the rest forward.
+   // Do not compete with the lead or warm this gallery on other visits.
+   const next=()=>{if(live)for(const image of el.querySelectorAll('img'))image.loading='eager'}
+   if(lead.complete)next()
+   else lead.addEventListener('load',next,{once:true})
+  }
   drawCue.jumpTo(el)
   const top=el?dialog.scrollTop+el.getBoundingClientRect().top-(center?Math.max(bar.offsetHeight,(dialog.clientHeight-el.offsetHeight)/2):0):0
   dialog.scrollTo({top,behavior:quiet()?'instant':'smooth'})
@@ -5805,7 +5818,8 @@ const reactions=(()=>{
  function init(){
   if(initialized)return
   initialized=true
-  film.poster=film.dataset.poster
+  const frames=wall.querySelectorAll('picture source')
+  film.poster=CSS.supports('background-image','image-set(url("a.webp") type("image/webp"))')?frames[matchMedia(frames[0].media).matches?0:1].srcset:film.dataset.poster
   film.src=window.pocketMedia?film.dataset.src.replace("/loop/","/pocket/"):film.dataset.src
   observer=new IntersectionObserver(entries=>{
    for(const entry of entries){
