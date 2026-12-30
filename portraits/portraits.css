@@ -1,0 +1,76 @@
+:root {
+  --paper:#f4f0e7;
+  --ink:#161512;
+  --pen:#4a54ff;
+  --line:#16151245;
+  --type:"Times New Roman",Times,serif;
+  background:var(--paper);
+  color:var(--ink);
+  font:16px/1.3 Arial,sans-serif;
+  -webkit-text-size-adjust:100%;
+}
+* {box-sizing:border-box}
+body,h1,p {margin:0}
+body {width:min(92%,1090px); margin:auto}
+a,button {color:inherit;text-decoration:none;cursor:pointer}
+button {border:0;background:none;padding:0}
+:focus-visible {outline:3px solid var(--pen);outline-offset:3px}
+svg {display:block}
+svg:not([xmlns]) {width:1.18em;height:1.18em;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round}
+header,footer,.intro,.more,.pdf,.controls {display:flex;align-items:center;justify-content:space-between}
+header {padding:20px 0;border-bottom:1px solid var(--line)}
+.brand svg {width:clamp(130px,14vw,170px);height:auto}
+.more,.pdf,footer {letter-spacing:-.025em}
+.more,.pdf {gap:.6em;min-height:44px}
+.more,.pdf,.projects svg,footer a {transition:color .2s,transform .2s,background-color .2s}
+.intro {padding:clamp(32px,4.2vw,60px) 0 clamp(26px,3.2vw,42px);align-items:end}
+.byline {display:block;text-transform:uppercase;letter-spacing:.19em;font:600 clamp(11px,1.12vw,14px)/1.3 Arial,sans-serif}
+h1,.headline {font:400 clamp(50px,7.6vw,95px)/.98 var(--type);letter-spacing:-.052em}
+h1 {margin:12px 0 0 -.025em}
+em {letter-spacing:-.045em}
+.pdf {margin-bottom:.32em;border:1px solid var(--line);border-radius:60px;padding:.78em 1.22em}
+.grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(4px,.8vw,10px)}
+.grid a {display:block;cursor:zoom-in}
+.grid img {display:block;width:100%;height:auto;aspect-ratio:2/3;background:#e6e2db}
+.projects {
+  display:flex;position:relative;align-items:center;isolation:isolate;overflow:hidden;
+  margin-top:clamp(28px,5.2vw,68px);padding:5% 5.5%;min-height:clamp(165px,27vw,325px);
+  color:#fffdf5;background:#090708;
+}
+.projects img {position:absolute;right:0;z-index:-2;width:53%;height:100%;object-fit:cover;object-position:center 63%}
+.projects::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#090708 44%,transparent 73%)}
+.projects .byline {font-weight:400;font-size:clamp(9px,1vw,13px)}
+.headline {display:block;font-size:clamp(35px,5.4vw,68px);margin-top:.38em}
+.headline svg {display:inline-block;width:.63em;height:.63em;stroke-width:1.2;margin-left:.12em}
+footer {padding:30px 0 max(35px,env(safe-area-inset-bottom));font-size:15px}
+@media(hover:hover) {
+  .more:hover,footer a:hover {color:var(--pen)}
+  .pdf:hover {background:var(--ink);color:var(--paper)}
+  .projects:hover svg {transform:translate(.09em,-.09em)}
+}
+dialog {width:100%;max-width:none;max-height:none;height:100%;margin:0;background:#101111;color:#faf8f4;border:none;padding:0}
+dialog::backdrop {background:#101111}
+html:has(dialog[open]) {overflow:hidden}
+.viewer {
+  display:grid;position:relative;place-items:center;width:100%;height:100%;grid-template-rows:minmax(0,1fr) auto;
+  padding:max(22px,env(safe-area-inset-top)) 0 max(8px,env(safe-area-inset-bottom));
+}
+.stage {width:100%;height:100%;display:grid;place-items:center;min-height:0;grid-template:100% / 100%;touch-action:pan-y pinch-zoom}
+.stage img {grid-area:1/1;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;user-select:none;-webkit-user-drag:none}
+.viewer button {height:48px;width:48px;display:grid;place-items:center;font-size:22px}
+.controls {width:230px;margin-top:6px;font:14px/1 "Courier New",monospace}
+.exit {z-index:1;position:absolute;right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));border-radius:50%;background:#10111199}
+@media(max-width:700px) {
+  header {padding:10px 0}
+  .brand svg {width:126px}
+  .more,.pdf,footer {font-size:14px}
+  .intro {position:relative;display:block;padding:29px 0 21px}
+  h1 {font-size:11.4vw;margin-top:13px}
+  .byline {font-size:10px;letter-spacing:.15em}
+  .pdf {position:absolute;top:13px;right:0;padding:0;border:0;margin:0;gap:6px;font-size:13px}
+  .pdf svg {width:16px;height:16px}
+  .projects {min-height:clamp(140px,39vw,235px);padding:6% 4.5%}
+  .headline {font-size:7vw}
+  footer {padding-top:23px;font-size:13px}
+}
+@media(prefers-reduced-motion:reduce) {* {transition:none!important}}
